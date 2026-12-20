@@ -7,6 +7,7 @@ import { Topbar } from "@/components/topbar";
 import { DataSourceBadge } from "@/components/data-source-badge";
 import { Sparkline, syntheticSeries } from "@/components/sparkline";
 import { TableFilter } from "@/components/table-filter";
+import { isLive } from "@/lib/api/client";
 import { getPosture, type Vulnerability } from "@/lib/api/posture";
 
 export const metadata = { title: "Posture · KubeHero" };
@@ -72,8 +73,18 @@ export default async function PosturePage({
               <span className="text-[var(--color-fg)]"> $18k/mo critical first</span>,
               not the $200/mo critical first.
             </p>
+            {source === "demo" && (
+              <p className="mt-2 max-w-2xl text-[13px] text-[var(--color-warn)]">
+                Preview with sample findings. The control plane does not ingest vulnerability
+                feeds yet, so nothing on this page describes your clusters.
+              </p>
+            )}
           </div>
-          <DataSourceBadge source={source} />
+          <DataSourceBadge
+            source={source}
+            reason={isLive() ? "empty" : "unset"}
+            detail="Vulnerability ingest is not in the control plane yet"
+          />
         </div>
 
         {/* severity KPIs */}

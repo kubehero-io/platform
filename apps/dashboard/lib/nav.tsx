@@ -82,7 +82,7 @@ export const NAV: NavGroup[] = [
   },
   {
     label: "",
-    items: [{ href: "/settings", label: "Settings", icon: Settings, key: "s", keywords: "integrations tokens" }],
+    items: [{ href: "/settings", label: "Settings", icon: Settings, key: "s", keywords: "session role sign-in configuration" }],
   },
 ];
 

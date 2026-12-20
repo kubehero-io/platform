@@ -30,39 +30,27 @@ const PLANS = [
     id: "manifests",
     name: "Install via manifests",
     sub: "kubectl apply",
-    blurb: "Apply the bundled manifests directly. Same components.",
+    blurb: "Render the chart with helm template and apply it. Same components.",
     tone: "var(--color-signal)",
   },
 ] as const;
 
-// Demo-mode placeholder token: derived from the org (FNV-1a, two lanes)
-// so it is stable across renders and never pretends to be a credential
-// the control plane issued.
-function demoAgentToken(org: string): string {
-  let a = 0x811c9dc5;
-  let b = 0x9e3779b9;
-  for (const ch of org) {
-    const c = ch.codePointAt(0) ?? 0;
-    a = Math.imul(a ^ c, 0x01000193) >>> 0;
-    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
-  }
-  return `khc_demo_${a.toString(16).padStart(8, "0")}${b.toString(16).padStart(8, "0")}`;
-}
+const CHART = "oci://ghcr.io/kubehero-io/charts/kubehero";
 
-// Quote for a POSIX shell only when needed, so the copied command works
-// for org names with spaces or quotes.
-function shellArg(v: string): string {
-  return /^[A-Za-z0-9._@=-]+$/.test(v) ? v : `'${v.replace(/'/g, `'\\''`)}'`;
-}
+// The same commands as the quickstart, so what the tour shows is what
+// works on a real cluster.
+const INSTALL_CMD = {
+  helm: `helm install kubehero ${CHART} \\
+  --namespace kubehero-system --create-namespace`,
+  manifests: `kubectl create namespace kubehero-system
+helm template kubehero ${CHART} \\
+  --namespace kubehero-system | kubectl apply -f -`,
+} as const;
 
 export function OnboardingWizard({ email, org }: { email: string; org: string }) {
   const [step, setStep] = useState<Step>(1);
   const [plan, setPlan] = useState<"helm" | "manifests">("helm");
-  const token = demoAgentToken(org);
-  const helmCmd = `helm install kubehero kubehero/kubehero \\
-  --namespace kubehero-system --create-namespace \\
-  --set ${shellArg(`org=${org}`)} \\
-  --set agent.token=${token}`;
+  const helmCmd = INSTALL_CMD[plan];
 
   return (
     <main className="relative flex min-h-screen items-center justify-center px-4 py-10">
@@ -145,9 +133,9 @@ export function OnboardingWizard({ email, org }: { email: string; org: string })
               >
                 <Heading n="02" title="Install the agent" />
                 <p className="text-[13px] text-[var(--color-fg-dim)]">
-                  Run this one command against the cluster you want to onboard.
-                  The agent is read-only, ships on `helm upgrade`, and takes
-                  about 15 seconds to start reporting.
+                  Run this against the cluster you want to onboard. The
+                  collector only reads from your cluster, and the first data
+                  shows up about a minute after the pods are ready.
                 </p>
                 <HelmBlock cmd={helmCmd} />
                 <ConnectingSimulator onReady={() => setStep(3)} />

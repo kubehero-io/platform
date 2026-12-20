@@ -95,7 +95,8 @@ controlPlane:
       issuerURL: ""           # e.g. https://dex.example.com
       audience: ""
       groupRoles: ""          # "kubehero-admins=admin,ml=member"
-    # SCIM 2.0 user provisioning: a Secret with key "token".
+    # SCIM 2.0 endpoint (preview: in-memory, does not control access):
+    # a Secret with key "token".
     scimTokenSecret: ""
   # Bring your own Secret with keys audit-hmac-key, admin-token,
   # service-token, cluster-token, session-secret instead of letting the

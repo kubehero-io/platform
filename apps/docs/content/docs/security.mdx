@@ -77,7 +77,7 @@ With network policies enabled (`networkPolicies.enabled: true`), you can also re
 
 - **API keys** with roles `owner`, `admin`, `auditor`, `member`, `viewer` (`controlPlane.auth.apiKeysSecret`).
 - **Per-cluster enrollment tokens** from `kubehero cluster add` — only their SHA-256 hash is stored.
-- **OIDC** with JWKS signature verification and group → role mapping (`controlPlane.auth.oidc.*`); **SCIM 2.0** provisioning.
+- **OIDC** with JWKS signature verification and group → role mapping (`controlPlane.auth.oidc.*`). The **SCIM 2.0** endpoint is a preview and does not control access yet.
 - `controlPlane.auth.requireAuth: true` (default) rejects anonymous RPCs; the compatibility APIs (Loki, OTLP, Pyroscope, OpenCost) and the advisor use the same tokens.
 
 See [Identity](/docs/integrations/identity).
@@ -91,10 +91,10 @@ Policy changes, arming, enforcement actions and rightsizing applies are written 
 Images are signed with cosign (keyless, by the release workflow) and carry SPDX SBOM attestations; releases are scanned with Trivy.
 
 ```bash
-cosign verify ghcr.io/kubehero-io/control-plane:0.3.3 \
+cosign verify ghcr.io/kubehero-io/control-plane:0.3.4 \
   --certificate-identity-regexp 'https://github.com/kubehero-io/platform/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-cosign verify-attestation --type spdxjson ghcr.io/kubehero-io/control-plane:0.3.3 \
+cosign verify-attestation --type spdxjson ghcr.io/kubehero-io/control-plane:0.3.4 \
   --certificate-identity-regexp 'https://github.com/kubehero-io/platform/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

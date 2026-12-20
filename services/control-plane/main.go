@@ -301,9 +301,10 @@ func serve(parent context.Context, addr string) error {
 }
 
 // migrateCmd applies Postgres and ClickHouse schema migrations and
-// exits — what the Helm pre-install/pre-upgrade hook runs. Each store
-// is migrated only when its URL is set; a configured store that can't
-// be reached is an error (the hook retries).
+// exits. The chart does not run it as a hook: the server applies the
+// same migrations at startup. The command is for running them by hand
+// or from your own job. Each store is migrated only when its URL is
+// set; a configured store that can't be reached is an error.
 func migrateCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "migrate",

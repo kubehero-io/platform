@@ -15,9 +15,8 @@
 //
 //   - OIDC bearer (OIDC_ISSUER_URL=<url> + OIDC_AUDIENCE=<aud>) — the
 //     dashboard + interactive CLI flows present a JWT minted by Dex /
-//     Okta / Auth0. We don't validate signatures yet (TODO: pull the
-//     JWKS); for now we only enforce the presence + audience claim.
-//     This keeps the surface honest until the JWKS fetcher lands.
+//     Okta / Auth0. Signatures are verified against the issuer's
+//     JWKS, and the issuer, audience and expiry are enforced.
 //
 // Anonymous mode (neither env var set) is the dev / kind-demo path —
 // requests succeed with role="anonymous" so the dashboard, kind demo,

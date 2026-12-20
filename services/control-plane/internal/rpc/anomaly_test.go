@@ -219,3 +219,36 @@ func TestDemoFixturesDisabledWithWiredStores(t *testing.T) {
 		t.Fatalf("empty audit store must yield empty log, got %d entries", n)
 	}
 }
+
+// The Helm default leaves demo mode unset. A real install with wired but
+// still-empty stores must not be padded with invented clusters or audit
+// entries.
+func TestWiredEmptyStoresNeverServeFixtures(t *testing.T) {
+	svc := New(Options{
+		Clusters: &fakeClusterStore{},
+		Audit:    &fakeAuditStore{},
+	})
+	ctx := context.Background()
+
+	cl, err := svc.ListClusters(ctx, connect.NewRequest(&kuberov1.ListClustersRequest{}))
+	if err != nil {
+		t.Fatalf("ListClusters: %v", err)
+	}
+	if n := len(cl.Msg.GetClusters()); n != 0 {
+		t.Fatalf("empty cluster store served %d fixture clusters", n)
+	}
+	al, err := svc.ListAuditLog(ctx, connect.NewRequest(&kuberov1.ListAuditLogRequest{}))
+	if err != nil {
+		t.Fatalf("ListAuditLog: %v", err)
+	}
+	if n := len(al.Msg.GetEntries()); n != 0 {
+		t.Fatalf("empty audit store served %d fixture entries", n)
+	}
+	vl, err := svc.ListVulnerabilities(ctx, connect.NewRequest(&kuberov1.ListVulnerabilitiesRequest{}))
+	if err != nil {
+		t.Fatalf("ListVulnerabilities: %v", err)
+	}
+	if n := len(vl.Msg.GetVulnerabilities()); n != 0 {
+		t.Fatalf("real install served %d sample CVEs", n)
+	}
+}

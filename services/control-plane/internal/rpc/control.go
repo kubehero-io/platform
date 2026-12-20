@@ -184,15 +184,13 @@ func (c *ControlPlane) ListClusters(
 		// report without being registered are listed too. With
 		// ClickHouse wired the list is live data only — never fixtures.
 		all = c.liveClusters(ctx, all)
-	} else if len(all) == 0 {
+	} else if c.Clusters == nil {
+		// No store at all. A wired store that is empty stays an honest
+		// empty list, never fixtures.
 		if c.DemoFixturesDisabled {
-			if c.Clusters == nil {
-				return nil, errDemoDisabled("ListClusters")
-			}
-			// Store wired but empty: an honest empty list, not fixtures.
-		} else {
-			all = demoClusters()
+			return nil, errDemoDisabled("ListClusters")
 		}
+		all = demoClusters()
 	}
 	ps := req.Msg.GetPageSize()
 	if ps > 0 && int32(len(all)) > ps {
@@ -304,17 +302,14 @@ func (c *ControlPlane) ListAuditLog(
 			entries = append(entries, auditRowToProto(r))
 		}
 	}
-	// Fallback to demo only when the store yielded nothing (stub mode or
-	// freshly-installed control plane without any policy fires yet).
-	if len(entries) == 0 {
+	// Demo entries only when there is no audit store at all. A fresh
+	// install whose log is still empty returns an empty log: invented
+	// audit rows on a real install would be worse than none.
+	if c.Audit == nil {
 		if c.DemoFixturesDisabled {
-			if c.Audit == nil {
-				return nil, errDemoDisabled("ListAuditLog")
-			}
-			// Store wired but empty: honest empty log, not fixtures.
-		} else {
-			entries = demoAuditEntries()
+			return nil, errDemoDisabled("ListAuditLog")
 		}
+		entries = demoAuditEntries()
 	}
 
 	if outcome := req.Msg.GetOutcome(); outcome != "" {
@@ -583,6 +578,12 @@ func (c *ControlPlane) ListVulnerabilities(
 	_ context.Context,
 	req *connect.Request[kuberov1.ListVulnerabilitiesRequest],
 ) (*connect.Response[kuberov1.ListVulnerabilitiesResponse], error) {
+	// Vulnerability ingest (Trivy Operator and cloud posture feeds) is not
+	// built yet, so there is no live source. On an install with real
+	// stores that is an empty list, never sample CVEs.
+	if c.CH != nil || c.Clusters != nil || c.Audit != nil {
+		return connect.NewResponse(&kuberov1.ListVulnerabilitiesResponse{}), nil
+	}
 	if c.DemoFixturesDisabled {
 		return nil, errDemoDisabled("ListVulnerabilities")
 	}

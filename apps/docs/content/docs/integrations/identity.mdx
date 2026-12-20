@@ -1,6 +1,6 @@
 ---
 title: Identity · SSO · SCIM · RBAC
-description: Modern enterprise SSO — Okta, Azure AD, Google Workspace, Keycloak, Auth0, GitHub. LDAP and SAML via the Dex bridge. SCIM 2.0 user provisioning. Group-claim → role mapping.
+description: Modern enterprise SSO — Okta, Azure AD, Google Workspace, Keycloak, Auth0, GitHub. LDAP and SAML via the Dex bridge. SCIM 2.0 endpoint (preview). Group-claim → role mapping.
 ---
 
 KubeHero never ships its own user database. The control plane validates **OIDC bearer tokens** with full JWKS signature verification (RS256/384/512 + ES256/384), maps the token's `groups` claim to one of five roles, and lets your existing identity provider stay the source of truth.
@@ -82,7 +82,11 @@ OIDC_AUDIENCE=kubehero
 KUBEHERO_GROUP_ROLES=kubehero-owners=owner,kubehero-admins=admin,kubehero-auditors=auditor,kubehero-members=member,kubehero-viewers=viewer
 ```
 
-### 4. SCIM provisioning (optional, recommended)
+### 4. SCIM provisioning (optional, preview)
+
+<Callout type="warn" title="SCIM is a preview">
+The `/scim/v2` endpoint accepts users and groups from your IdP, but the control plane keeps them in memory: they are lost on restart, are not shared between replicas, and do not grant or remove access. Access is decided by the OIDC `groups` claim and API keys. To remove someone today, remove them from the IdP group or rotate the key.
+</Callout>
 
 Generate a long-lived bearer for SCIM and set it on the cp:
 
