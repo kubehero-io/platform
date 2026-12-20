@@ -25,6 +25,9 @@ export function Sidebar() {
     if (b === "recommendations" && status.recommendations !== null && status.recommendations > 0) {
       return { text: String(status.recommendations), tone: "var(--color-fg-faint)", label: `${status.recommendations} rightsizing recommendations` };
     }
+    if (b === "proposals" && status.proposals !== null && status.proposals > 0) {
+      return { text: String(status.proposals), tone: "var(--color-warn)", label: `${status.proposals} proposals waiting for a decision` };
+    }
     if (b === "clusters" && status.clusters.length > 0) {
       return { text: String(status.clusters.length), tone: "var(--color-fg-faint)", label: `${status.clusters.length} clusters` };
     }

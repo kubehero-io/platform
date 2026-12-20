@@ -9,6 +9,7 @@ import {
   Cpu,
   Flame,
   Gauge,
+  Inbox,
   Layers,
   MessageCircleQuestion,
   PieChart,
@@ -26,7 +27,7 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 
-export type NavBadge = "firing" | "recommendations" | "clusters";
+export type NavBadge = "firing" | "recommendations" | "clusters" | "proposals";
 
 export type NavItem = {
   href: string;
@@ -74,6 +75,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/advisor", label: "Advisor", icon: Sparkles, key: "v", keywords: "briefing daily voice" },
       { href: "/ask", label: "Ask KubeHero", icon: MessageCircleQuestion, key: "k", keywords: "investigate question agent chat why" },
+      { href: "/proposals", label: "Proposals", icon: Inbox, key: "i", badge: "proposals", keywords: "agent actions approve reject inbox review propose mcp" },
     ],
   },
   {

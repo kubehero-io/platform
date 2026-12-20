@@ -17,6 +17,7 @@ import { listAlerts } from "./alerts";
 import { healthCheck } from "./client";
 import { getFleet } from "./clusters";
 import { listRightsizing } from "./cost";
+import { listProposals } from "./proposals";
 import { resolveCredential, upstreamBase } from "./rpc";
 import type { Sourced } from "./source";
 
@@ -25,6 +26,8 @@ export type NavStatus = {
   firing: number | null;
   pending: number | null;
   recommendations: number | null;
+  /** Proposals waiting for a decision; null when unknown or the feature is off. */
+  proposals: number | null;
   clusters: Pick<Cluster, "id" | "name" | "cloud" | "region" | "nodes" | "state">[];
   nodes: number;
   fleetSource: "live" | "demo";
@@ -61,7 +64,12 @@ export async function getNavStatus(): Promise<NavStatus> {
     const h = await healthCheck();
     health = h ? "live" : "unreachable";
   }
-  const [alerts, fleet, recs] = await Promise.all([listAlerts({ limit: 1 }), getFleet(), recommendationsCount(health)]);
+  const [alerts, fleet, recs, props] = await Promise.all([
+    listAlerts({ limit: 1 }),
+    getFleet(),
+    recommendationsCount(health),
+    listProposals({ state: "proposed", limit: 100 }),
+  ]);
   const alertsOk = countable(alerts, health);
   const clusters = fleet.source === "live" || health === "demo" ? fleet.clusters : [];
   return {
@@ -69,6 +77,7 @@ export async function getNavStatus(): Promise<NavStatus> {
     firing: alertsOk ? alerts.data.firing : null,
     pending: alertsOk ? alerts.data.pending : null,
     recommendations: recs,
+    proposals: countable(props, health) && props.data.enabled ? props.data.proposals.filter((p) => p.state === "proposed").length : null,
     clusters: clusters.map(({ id, name, cloud, region, nodes, state }) => ({ id, name, cloud, region, nodes, state })),
     nodes: clusters.reduce((s, c) => s + c.nodes, 0),
     fleetSource: fleet.source,
