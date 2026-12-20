@@ -246,10 +246,11 @@ func (s *Service) CreateProposal(ctx context.Context, req *connect.Request[kuber
 		return nil, denied("this token may not file proposals for cluster %q", p.Cluster)
 	}
 
-	// A token narrowed to namespaces may only file namespaced kinds:
-	// an alert rule or a silence reaches across the whole fleet.
-	if len(who.Scopes.Namespaces) > 0 && p.Kind != KindRightsizingApply {
-		return nil, denied("this token is limited to namespaces and may only file %s proposals", KindRightsizingApply)
+	// A token narrowed to namespaces or clusters may only file kinds
+	// that stay inside them: an alert rule or a silence reaches across
+	// the whole fleet, whatever cluster the proposal names.
+	if (len(who.Scopes.Namespaces) > 0 || len(who.Scopes.Clusters) > 0) && p.Kind != KindRightsizingApply {
+		return nil, denied("this token is limited to namespaces or clusters and may only file %s proposals", KindRightsizingApply)
 	}
 
 	var err error
@@ -321,7 +322,7 @@ func (s *Service) buildRightsizing(ctx context.Context, p *Proposal, nsScopes []
 	p.Risk = riskFor(changes)
 	p.Summary = summarize(w, changes, p.ExpectedMonthlyUSD)
 	for _, id := range recIDs {
-		p.Evidence = append(p.Evidence, Evidence{Type: "recommendation", Ref: id, Note: "measured by KubeHero"})
+		p.Evidence = append(p.Evidence, Evidence{Type: EvidenceMeasurement, Ref: id, Note: "measured by KubeHero"})
 	}
 	return nil
 }
@@ -740,7 +741,14 @@ func (s *Service) WithdrawProposal(ctx context.Context, req *connect.Request[kub
 		return nil, denied("only the author or an admin can withdraw a proposal")
 	}
 	now := s.now()
-	p, err := s.Store.Update(ctx, id, []string{StateProposed, StateApproved}, func(p *Proposal) {
+	// An approved control-plane kind is being applied in the approval
+	// call itself: withdrawing it then would leave a live rule or
+	// silence behind a proposal that reads "withdrawn".
+	from := []string{StateProposed}
+	if NeedsCluster(cur.Kind) {
+		from = append(from, StateApproved)
+	}
+	p, err := s.Store.Update(ctx, id, from, func(p *Proposal) {
 		p.State, p.Result = StateWithdrawn, strings.TrimSpace("withdrawn by "+Actor(ctx)+" "+why)
 		if p.DecidedAt == nil {
 			p.DecidedAt = &now
@@ -766,13 +774,16 @@ func (s *Service) operator(ctx context.Context) error {
 	if p.Role == auth.RoleAgent {
 		return denied("agents cannot use the operator channel")
 	}
-	if p.ClusterID != "" {
+	if p.Via == auth.ViaCluster && p.ClusterID != "" {
 		return nil
 	}
 	if auth.Require(ctx, auth.RoleAdmin) == nil {
 		return nil
 	}
-	if p.Email == "" && p.Name == "" && auth.Require(ctx, auth.RoleMember) == nil {
+	// The chart's cluster token is an install-time API key with the
+	// member role. The credential type comes from the interceptor: an
+	// identity-provider token without an email claim does not pass.
+	if p.Via == auth.ViaAPIKey && auth.Require(ctx, auth.RoleMember) == nil {
 		return nil
 	}
 	return denied("the operator channel needs a cluster credential")

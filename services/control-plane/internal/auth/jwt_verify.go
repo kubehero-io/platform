@@ -118,6 +118,7 @@ func verifyJWT(
 		Role:   role,
 		Email:  c.Email,
 		Groups: c.Groups,
+		Via:    ViaOIDC,
 	}, nil
 }
 

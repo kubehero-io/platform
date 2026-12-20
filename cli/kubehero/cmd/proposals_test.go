@@ -28,7 +28,7 @@ func fakeProposal(state string) *kuberov1.Proposal {
 		Summary: "shop/Deployment/cart · app: cpu 2 cores to 500m · saves about $310 a month",
 		Changes: []*kuberov1.ProposalChange{{Container: "app", CpuRequestFromCores: 2, CpuRequestToCores: 0.5,
 			MemRequestFromBytes: 4 << 30, MemRequestToBytes: 1 << 30, SavingsUsdMonth: 310, Confidence: "high", Direction: "downsize"}},
-		Evidence: []*kuberov1.ProposalEvidence{{Type: "recommendation", Ref: "prod-eu/shop/cart/app", Note: "measured by KubeHero"}},
+		Evidence: []*kuberov1.ProposalEvidence{{Type: "measurement", Ref: "prod-eu/shop/cart/app", Note: "measured by KubeHero"}},
 	}
 }
 
@@ -108,7 +108,7 @@ func TestProposalsCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustContain(t, out, fakeProposalID, "requests are 4x the measured p95", "KubeHero's numbers, not the proposer's",
-		"cpu 2.00 → 500m", "4.0GiB → 1.0GiB", "[recommendation]")
+		"cpu 2.00 → 500m", "4.0GiB → 1.0GiB", "[measurement]")
 
 	// Approve by a unique id prefix; the full id goes to the server.
 	out, _, err = runCLI(t, f, "proposals", "approve", "7c1f0a52", "--reason", "matches the review")

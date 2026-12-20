@@ -213,3 +213,34 @@ func TestServiceIsAdminOnly(t *testing.T) {
 		t.Fatalf("no store: %v", err)
 	}
 }
+
+// One revoke call touches one token: a UUID addresses an id, anything
+// else a name, and a name can never be a UUID.
+func TestRevokeAddressesOneToken(t *testing.T) {
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	if _, _, err := Build(Spec{Name: "3f0c2a9e-1b7d-4c55-9a10-6d2e8f4b7c31", Role: auth.RoleViewer}, "alice", now); err == nil {
+		t.Fatal("a UUID-shaped name must be refused")
+	}
+	st := NewMemoryStore()
+	ctx := context.Background()
+	a, _, err := Build(Spec{Name: "ci", Role: auth.RoleViewer}, "alice", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Create(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Revoke(ctx, a.ID, now); err != nil {
+		t.Fatalf("revoke by id: %v", err)
+	}
+	b, _, _ := Build(Spec{Name: "bot", Role: auth.RoleViewer}, "alice", now)
+	if err := st.Create(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Revoke(ctx, "bot", now); err != nil {
+		t.Fatalf("revoke by name: %v", err)
+	}
+	if _, err := st.Revoke(ctx, "bot", now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second revoke: want ErrNotFound, got %v", err)
+	}
+}

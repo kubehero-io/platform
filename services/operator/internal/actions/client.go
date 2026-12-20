@@ -5,6 +5,7 @@ package actions
 
 import (
 	"net/http"
+	"path"
 	"strings"
 	"time"
 
@@ -52,4 +53,16 @@ func ParseProtected(extra string) []string {
 		}
 	}
 	return out
+}
+
+// BadPatterns returns the patterns that are not valid globs. A
+// malformed pattern protects every namespace (see Syncer.protected).
+func BadPatterns(patterns []string) []string {
+	var bad []string
+	for _, p := range patterns {
+		if _, err := path.Match(p, ""); err != nil {
+			bad = append(bad, p)
+		}
+	}
+	return bad
 }

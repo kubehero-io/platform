@@ -67,6 +67,7 @@ func decodeJWTPresence(token, issuer, audience string, groupRoles map[string]Rol
 		Role:   role,
 		Email:  claims.Email,
 		Groups: claims.Groups,
+		Via:    ViaOIDC,
 	}, nil
 }
 

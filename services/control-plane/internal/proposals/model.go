@@ -172,17 +172,35 @@ var DefaultProtectedNamespaces = []string{"kube-system", "kube-public", "kube-no
 
 // Protected reports whether ns matches one of the protected patterns
 // (exact names or globs).
+// A malformed pattern protects everything: a typo in the list must not
+// silently leave a namespace open. BadPatterns names them at startup.
 func Protected(ns string, patterns []string) bool {
 	for _, p := range patterns {
 		if p == ns {
 			return true
 		}
-		if ok, _ := path.Match(p, ns); ok {
+		if ok, err := path.Match(p, ns); ok || err != nil {
 			return true
 		}
 	}
 	return false
 }
+
+// BadPatterns returns the patterns that are not valid globs.
+func BadPatterns(patterns []string) []string {
+	var bad []string
+	for _, p := range patterns {
+		if _, err := path.Match(p, ""); err != nil {
+			bad = append(bad, p)
+		}
+	}
+	return bad
+}
+
+// EvidenceMeasurement marks the evidence KubeHero adds itself. Callers
+// cannot file it, so a proposer cannot dress its own claim up as a
+// measurement.
+const EvidenceMeasurement = "measurement"
 
 // MatchAny reports whether v matches one of the globs; an empty list
 // matches everything (no restriction).

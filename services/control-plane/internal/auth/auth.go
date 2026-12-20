@@ -85,7 +85,23 @@ type Principal struct {
 	// enrollment token (collector / operator of that cluster). Ingest
 	// handlers attribute rows to it when the request names no cluster.
 	ClusterID string
+	// Via records which kind of credential authenticated the caller. It
+	// is set by the interceptor and never inferred from other fields: a
+	// check that needs "the install-time key" must not be satisfiable by
+	// an identity-provider token that happens to carry no email.
+	Via Credential
 }
+
+// Credential is the kind of credential a caller authenticated with.
+type Credential string
+
+const (
+	ViaAnonymous Credential = "anonymous" // open mode, no credentials
+	ViaAPIKey    Credential = "api-key"   // install-time key from the environment
+	ViaToken     Credential = "token"     // managed token (kubehero tokens create)
+	ViaCluster   Credential = "cluster"   // per-cluster enrollment token
+	ViaOIDC      Credential = "oidc"      // identity-provider JWT
+)
 
 // Scopes restrict where a managed token may file proposals. An empty
 // list places no restriction on that dimension.
@@ -265,7 +281,7 @@ func NewInterceptor(cfg Config) connect.UnaryInterceptorFunc {
 					// pass; the startup warning makes it impossible to
 					// ship this state to production by accident.
 					return next(context.WithValue(ctx, principalKey{}, Principal{
-						Sub: "anonymous", Role: RoleAdmin,
+						Sub: "anonymous", Role: RoleAdmin, Via: ViaAnonymous,
 					}), req)
 				}
 				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing Authorization header"))
@@ -312,7 +328,7 @@ func NewInterceptor(cfg Config) connect.UnaryInterceptorFunc {
 				}
 				if ok {
 					return next(context.WithValue(ctx, principalKey{}, Principal{
-						Sub: "cluster:" + id, Role: RoleMember, ClusterID: id,
+						Sub: "cluster:" + id, Role: RoleMember, ClusterID: id, Via: ViaCluster,
 					}), req)
 				}
 			}
@@ -404,6 +420,7 @@ func indexKeys(raw []string) map[string]Principal {
 		out[token] = Principal{
 			Sub:  shortHash(token),
 			Role: role,
+			Via:  ViaAPIKey,
 		}
 	}
 	return out

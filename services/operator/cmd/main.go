@@ -329,6 +329,10 @@ func main() {
 	// in the dashboard or CLI, and apply approved proposals through an
 	// ordinary, guarded RightsizingPolicy.
 	if cpURL != "" {
+		if bad := actions.BadPatterns(actions.ParseProtected(os.Getenv("KUBEHERO_PROTECTED_NAMESPACES"))); len(bad) > 0 {
+			setupLog.Error(nil, "KUBEHERO_PROTECTED_NAMESPACES has malformed patterns; every proposal is refused until they are fixed",
+				"patterns", strings.Join(bad, ","))
+		}
 		if err := mgr.Add(&actions.Syncer{
 			Client:    mgr.GetClient(),
 			API:       actions.NewClient(cpURL, cpToken),

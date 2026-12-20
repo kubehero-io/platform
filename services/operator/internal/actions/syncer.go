@@ -314,7 +314,9 @@ func (s *Syncer) protected(ns string) bool {
 		list = DefaultProtected
 	}
 	for _, p := range list {
-		if ok, _ := path.Match(p, ns); ok || p == ns {
+		// A malformed pattern protects everything: a typo in the list
+		// must not silently leave a namespace open.
+		if ok, err := path.Match(p, ns); ok || err != nil || p == ns {
 			return true
 		}
 	}

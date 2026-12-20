@@ -192,6 +192,8 @@ agents:
   # Extra namespaces (names or globs such as "payments-*") that a
   # proposal can never target. kube-system, kube-public,
   # kube-node-lease and the release namespace are always protected.
+  # Names or globs ("payments-*"). A malformed glob protects every
+  # namespace until it is fixed.
   protectedNamespaces: []
 
 pricingEngine:

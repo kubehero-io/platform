@@ -83,7 +83,7 @@ The secret is printed once. Only its SHA-256 hash is stored.
 | `--role` | `agent` (default), `viewer`, `member`, `auditor` or `admin` |
 | `--expires` | Lifetime. Agent tokens default to 30 days and cannot exceed 90 |
 | `--namespace` | Agent only. Limit proposals to these namespaces or globs. A namespace-limited token can only file `rightsizing.apply` |
-| `--cluster` | Agent only. Limit proposals to these clusters |
+| `--cluster` | Agent only. Limit proposals to these clusters. Alert rules and silences apply across the fleet, so a cluster-limited token can only file `rightsizing.apply` too |
 | `--kind` | Agent only. Limit proposals to these kinds |
 
 An `agent` token reads what a `viewer` reads and can file, list and withdraw proposals. It cannot approve, reject, create tokens, write telemetry, arm a policy or change an alert rule directly.

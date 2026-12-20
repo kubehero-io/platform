@@ -56,7 +56,9 @@ The control plane applies Postgres migration `0004` on start.
 - **Managed API tokens.** `TokenService` and `kubehero tokens
   create|list|revoke`. Tokens have a role (including the new `agent`
   role), an expiry, and for agents optional limits by cluster, namespace
-  and proposal kind. Only a SHA-256 hash is stored, and a revoked token
+  and proposal kind. A token limited by cluster or namespace can only
+  file rightsizing proposals, because alert rules and silences reach
+  the whole fleet. Only a SHA-256 hash is stored, and a revoked token
   stops working within seconds. Install-time API keys and OIDC work as
   before.
 

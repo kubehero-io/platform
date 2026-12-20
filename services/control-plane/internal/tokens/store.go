@@ -8,7 +8,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"github.com/google/uuid"
 	"sort"
 	"strings"
 	"sync"
@@ -21,7 +21,6 @@ import (
 type MemoryStore struct {
 	mu   sync.Mutex
 	rows []*Token
-	seq  int
 }
 
 func NewMemoryStore() *MemoryStore { return &MemoryStore{} }
@@ -34,8 +33,7 @@ func (m *MemoryStore) Create(_ context.Context, t *Token) error {
 			return ErrNameTaken
 		}
 	}
-	m.seq++
-	t.ID = fmt.Sprintf("tok-%04d", m.seq)
+	t.ID = uuid.NewString()
 	c := *t
 	m.rows = append(m.rows, &c)
 	return nil
@@ -69,7 +67,7 @@ func (m *MemoryStore) Revoke(_ context.Context, idOrName string, at time.Time) (
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, r := range m.rows {
-		if r.RevokedAt == nil && (r.ID == idOrName || r.Name == idOrName) {
+		if r.RevokedAt == nil && ((byID(idOrName) && r.ID == idOrName) || (!byID(idOrName) && r.Name == idOrName)) {
 			r.RevokedAt = &at
 			c := *r
 			return &c, nil
@@ -171,9 +169,15 @@ func (s *PGStore) List(ctx context.Context) ([]*Token, error) {
 }
 
 func (s *PGStore) Revoke(ctx context.Context, idOrName string, at time.Time) (*Token, error) {
+	// One call revokes one token: an id when the input is a UUID,
+	// otherwise a name. Names cannot be UUIDs (see Build).
+	match := "name = $1"
+	if byID(idOrName) {
+		match = "id::text = $1"
+	}
 	t, err := scanToken(s.DB.QueryRowContext(ctx, `
 	  UPDATE api_tokens SET revoked_at = $2
-	  WHERE revoked_at IS NULL AND (id::text = $1 OR name = $1)
+	  WHERE revoked_at IS NULL AND `+match+`
 	  RETURNING `+tokenCols, idOrName, at))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -184,4 +188,10 @@ func (s *PGStore) Revoke(ctx context.Context, idOrName string, at time.Time) (*T
 func (s *PGStore) Touch(ctx context.Context, id string, at time.Time) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = $2 WHERE id::text = $1`, id, at)
 	return err
+}
+
+// byID reports whether s addresses a token by id rather than by name.
+func byID(s string) bool {
+	_, err := uuid.Parse(s)
+	return err == nil
 }

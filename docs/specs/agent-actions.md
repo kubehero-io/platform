@@ -1,6 +1,6 @@
 # Spec: agent actions with bounded auto-approve
 
-Status: draft for review. Nothing here is built yet.
+Status: phase 1 (M0 to M5: agent tokens, proposals, the operator channel, MCP and CLI, human approval) shipped in 0.4.0. Approval rules, pause, auto-revert, wake-ups and the advisor hand-off (M6 to M9) are not built yet.
 Target: KubeHero 0.4.
 Decision already taken: agents may apply changes without a human only inside limits an admin sets ("bounded auto-approve"). Default is off.
 

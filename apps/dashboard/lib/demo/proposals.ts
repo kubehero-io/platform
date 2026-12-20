@@ -35,7 +35,7 @@ export function demoProposals(now: number = Date.now()): Proposal[] {
       rationale:
         "checkout-api has requested 16 cores for 30 days and its p95 is 3.1. The last four deploys did not move usage, and there were no CPU throttling alerts in the window.",
       evidence: [
-        { type: "recommendation", ref: "prod-us-east/payments/checkout-api/app", note: "measured by KubeHero" },
+        { type: "measurement", ref: "prod-us-east/payments/checkout-api/app", note: "measured by KubeHero" },
         { type: "logql", ref: 'sum(count_over_time({namespace="payments", workload="checkout-api"} |= "throttl" [7d]))', note: "0 throttling lines in 7 days" },
       ],
       expectedMonthlyUsd: 6200,
@@ -73,7 +73,7 @@ export function demoProposals(now: number = Date.now()): Proposal[] {
       kind: "rightsizing.apply",
       target: "search/Deployment/indexer",
       rationale: "indexer requests 8Gi per replica and has peaked at 2.9Gi in 30 days.",
-      evidence: [{ type: "recommendation", ref: "prod-us-east/search/indexer/app", note: "measured by KubeHero" }],
+      evidence: [{ type: "measurement", ref: "prod-us-east/search/indexer/app", note: "measured by KubeHero" }],
       expectedMonthlyUsd: 940,
       risk: "low",
       state: "applied",
@@ -98,7 +98,7 @@ export function demoProposals(now: number = Date.now()): Proposal[] {
       kind: "rightsizing.apply",
       target: "ml/Deployment/embedder",
       rationale: "embedder CPU requests look 3x over the p95.",
-      evidence: [{ type: "recommendation", ref: "prod-eu-west/ml/embedder/app", note: "measured by KubeHero" }],
+      evidence: [{ type: "measurement", ref: "prod-eu-west/ml/embedder/app", note: "measured by KubeHero" }],
       expectedMonthlyUsd: 1800,
       risk: "medium",
       state: "rejected",

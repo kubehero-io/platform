@@ -15,6 +15,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/google/uuid"
 	"regexp"
 	"strconv"
 	"strings"
@@ -123,6 +124,9 @@ func Build(spec Spec, createdBy string, now time.Time) (*Token, string, error) {
 	name := strings.TrimSpace(spec.Name)
 	if !nameRE.MatchString(name) {
 		return nil, "", errors.New("name must be 1-63 characters: lowercase letters, digits, '.', '_' or '-'")
+	}
+	if _, err := uuid.Parse(name); err == nil {
+		return nil, "", errors.New("name cannot be a UUID: it would be ambiguous with a token id")
 	}
 	switch spec.Role {
 	case auth.RoleAgent, auth.RoleViewer, auth.RoleMember, auth.RoleAuditor, auth.RoleAdmin:
@@ -258,7 +262,7 @@ func (v *Verifier) VerifyToken(ctx context.Context, secret string) (auth.Princip
 	)
 	if t != nil && t.Live(now) {
 		ok = true
-		p = auth.Principal{Sub: "token:" + t.Name, Name: t.Name, Role: t.Role, Scopes: t.Scopes}
+		p = auth.Principal{Sub: "token:" + t.Name, Name: t.Name, Role: t.Role, Scopes: t.Scopes, Via: auth.ViaToken}
 		// Best effort: last-used is informational.
 		_ = v.Store.Touch(ctx, t.ID, now)
 	}

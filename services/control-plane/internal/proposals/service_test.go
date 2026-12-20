@@ -229,11 +229,11 @@ func TestOperatorChannelCredentials(t *testing.T) {
 	}
 	bg := context.Background()
 	// The chart's cluster token: an install-time API key, member, no name.
-	if err := sync(auth.WithPrincipal(bg, auth.Principal{Sub: "ab12cd34", Role: auth.RoleMember}), "c1"); err != nil {
+	if err := sync(auth.WithPrincipal(bg, auth.Principal{Sub: "ab12cd34", Role: auth.RoleMember, Via: auth.ViaAPIKey}), "c1"); err != nil {
 		t.Fatalf("install-time member key: %v", err)
 	}
 	// A per-cluster enrollment token is confined to its own cluster.
-	enrolled := auth.WithPrincipal(bg, auth.Principal{Sub: "cluster:c1", Role: auth.RoleMember, ClusterID: "c1"})
+	enrolled := auth.WithPrincipal(bg, auth.Principal{Sub: "cluster:c1", Role: auth.RoleMember, ClusterID: "c1", Via: auth.ViaCluster})
 	if err := sync(enrolled, "c1"); err != nil {
 		t.Fatalf("enrollment token, own cluster: %v", err)
 	}
@@ -247,6 +247,18 @@ func TestOperatorChannelCredentials(t *testing.T) {
 	sso := auth.WithPrincipal(bg, auth.Principal{Sub: "u1", Email: "bob@example.com", Role: auth.RoleMember})
 	if err := sync(sso, "c1"); code(err) != connect.CodePermissionDenied {
 		t.Fatalf("SSO member: want PermissionDenied, got %v", err)
+	}
+	// Nor is one whose token carries no email claim: the credential type
+	// decides, never the absence of a field.
+	for _, role := range []auth.Role{auth.RoleMember, auth.RoleViewer} {
+		noEmail := auth.WithPrincipal(bg, auth.Principal{Sub: "svc-account", Role: role, Via: auth.ViaOIDC})
+		if err := sync(noEmail, "c1"); code(err) != connect.CodePermissionDenied {
+			t.Fatalf("SSO %s without an email claim: want PermissionDenied, got %v", role, err)
+		}
+	}
+	// A bare member principal of unknown origin is refused too.
+	if err := sync(auth.WithPrincipal(bg, auth.Principal{Sub: "x", Role: auth.RoleMember}), "c1"); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("member with no credential type: want PermissionDenied, got %v", err)
 	}
 	// Nor is a managed member token.
 	if err := sync(as(auth.RoleMember, "ci"), "c1"); code(err) != connect.CodePermissionDenied {
@@ -297,9 +309,15 @@ func TestRightsizingUsesMeasuredSizesNotTheCallers(t *testing.T) {
 	if !strings.Contains(p.GetSummary(), "cpu 2 cores to 500m") || !strings.Contains(p.GetSummary(), "memory 4Gi to 1Gi") {
 		t.Fatalf("summary: %s", p.GetSummary())
 	}
-	// A recommendation reference is attached as evidence by the server.
-	if len(p.GetEvidence()) != 1 || p.GetEvidence()[0].GetType() != "recommendation" {
+	// KubeHero's measurement is attached as evidence by the server, under
+	// a type callers cannot file themselves.
+	if len(p.GetEvidence()) != 1 || p.GetEvidence()[0].GetType() != EvidenceMeasurement {
 		t.Fatalf("evidence: %+v", p.GetEvidence())
+	}
+	forged := rightsizing("shop/Deployment/cart")
+	forged.Msg.Evidence = []*kuberov1.ProposalEvidence{{Type: EvidenceMeasurement, Ref: "x", Note: "measured by KubeHero"}}
+	if _, err := newFixture().svc.CreateProposal(agent, forged); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a caller filing measurement evidence: want InvalidArgument, got %v", err)
 	}
 
 	// Sizes in the request are refused outright.
@@ -431,6 +449,9 @@ func TestTokenScopes(t *testing.T) {
 		{"namespace refused", auth.Scopes{Namespaces: []string{"staging-*"}}, rightsizing("shop/Deployment/cart"), connect.CodePermissionDenied},
 		{"kind refused", auth.Scopes{Kinds: []string{KindSilenceCreate}}, rightsizing("shop/Deployment/cart"), connect.CodePermissionDenied},
 		{"namespace-scoped token cannot silence fleet-wide", auth.Scopes{Namespaces: []string{"shop"}}, silence, connect.CodePermissionDenied},
+		{"cluster-scoped token cannot silence fleet-wide", auth.Scopes{Clusters: []string{"c1"}}, silence, connect.CodePermissionDenied},
+		{"cluster-scoped token cannot change a fleet alert rule", auth.Scopes{Clusters: []string{"c1"}}, ruleProposal(`{"expr":"up == 0","for":"5m","severity":"warning"}`), connect.CodePermissionDenied},
+		{"kind-scoped token may silence", auth.Scopes{Kinds: []string{KindSilenceCreate}}, silence, 0},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -466,7 +487,7 @@ func TestApproveHandsTheChangeToTheOperator(t *testing.T) {
 		t.Fatalf("second approval: %v", err)
 	}
 
-	op := auth.WithPrincipal(context.Background(), auth.Principal{Sub: "cluster:c1", Role: auth.RoleMember, ClusterID: "c1"})
+	op := auth.WithPrincipal(context.Background(), auth.Principal{Sub: "cluster:c1", Role: auth.RoleMember, ClusterID: "c1", Via: auth.ViaCluster})
 	sync, err := f.svc.SyncCluster(op, connect.NewRequest(&kuberov1.SyncClusterRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -479,7 +500,7 @@ func TestApproveHandsTheChangeToTheOperator(t *testing.T) {
 		t.Fatalf("action: %+v", a)
 	}
 	// Another cluster's operator sees nothing and cannot report on it.
-	other := auth.WithPrincipal(context.Background(), auth.Principal{Sub: "cluster:c2", Role: auth.RoleMember, ClusterID: "c2"})
+	other := auth.WithPrincipal(context.Background(), auth.Principal{Sub: "cluster:c2", Role: auth.RoleMember, ClusterID: "c2", Via: auth.ViaCluster})
 	if s2, _ := f.svc.SyncCluster(other, connect.NewRequest(&kuberov1.SyncClusterRequest{})); len(s2.Msg.GetActions()) != 0 {
 		t.Fatal("cluster c2 was handed cluster c1's action")
 	}
@@ -575,6 +596,49 @@ func TestWithdraw(t *testing.T) {
 	}
 	if _, err := f.svc.ApproveProposal(admin, connect.NewRequest(&kuberov1.ApproveProposalRequest{Id: p.GetId()})); code(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("approving a withdrawn proposal: %v", err)
+	}
+}
+
+// An approved rightsizing proposal can still be withdrawn before the
+// operator picks it up. A control-plane kind cannot: it is applied in
+// the approval call, and a withdrawal racing that would leave a live
+// silence behind a proposal that reads "withdrawn".
+func TestWithdrawAfterApproval(t *testing.T) {
+	f := newFixture()
+	p := mustCreate(t, f, agent, rightsizing("shop/Deployment/cart"))
+	if _, err := f.svc.ApproveProposal(admin, connect.NewRequest(&kuberov1.ApproveProposalRequest{Id: p.GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.WithdrawProposal(agent, connect.NewRequest(&kuberov1.WithdrawProposalRequest{Id: p.GetId()})); err != nil {
+		t.Fatalf("withdrawing an approved rightsizing proposal: %v", err)
+	}
+
+	st := NewMemoryStore()
+	now := time.Date(2027, 1, 10, 12, 0, 0, 0, time.UTC)
+	exp := now.Add(time.Hour)
+	held, _, err := st.Create(context.Background(), &Proposal{
+		Kind: KindSilenceCreate, Cluster: "c1", Target: "HighErrorRate", State: StateApproved,
+		CreatedBy: Actor(agent), CreatedByRole: "agent", CreatedAt: now, ExpiresAt: exp,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Store = st
+	if _, err := f.svc.WithdrawProposal(agent, connect.NewRequest(&kuberov1.WithdrawProposalRequest{Id: held.ID})); code(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("withdrawing an approved silence: want FailedPrecondition, got %v", err)
+	}
+}
+
+func TestProtectedPatternsFailClosed(t *testing.T) {
+	if !Protected("payments-eu", []string{"payments-*"}) || Protected("shop", []string{"payments-*"}) {
+		t.Fatal("glob matching")
+	}
+	// A malformed pattern protects everything instead of nothing.
+	if !Protected("shop", []string{"payments-["}) {
+		t.Fatal("a malformed pattern must fail closed")
+	}
+	if bad := BadPatterns([]string{"kube-system", "payments-[", "ok-*"}); len(bad) != 1 || bad[0] != "payments-[" {
+		t.Fatalf("BadPatterns: %v", bad)
 	}
 }
 

@@ -48,6 +48,10 @@ func wireAgents(mux *http.ServeMux, d wireDeps, costSvc *cost.Service, alertSvc 
 		svc.Store = &proposals.PGStore{DB: d.PG}
 		svc.Policies = &store.PoliciesPG{DB: d.PG}
 	}
+	if bad := proposals.BadPatterns(svc.Protected); len(bad) > 0 && d.Log != nil {
+		d.Log.Error("KUBEHERO_PROTECTED_NAMESPACES has malformed patterns; every rightsizing proposal is refused until they are fixed",
+			"patterns", strings.Join(bad, ","))
+	}
 	mux.Handle(kuberov1connect.NewProposalServiceHandler(svc, d.Handler...))
 	mux.Handle(kuberov1connect.NewActionServiceHandler(svc, d.Handler...))
 	if d.Log != nil {
