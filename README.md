@@ -19,7 +19,7 @@ One DaemonSet and one control plane replace the stack most teams stitch together
 | Network observability | eBPF flow map with **cross-zone and internet egress $**, TCP retransmits |
 | VPA / rightsizing tools | Percentile rightsizing from measured usage, applied only through **guarded, human-armed** `RightsizingPolicy` CRDs — bounded, OOM-aware, reversible |
 | Alertmanager rules sprawl | One alert engine over logs, spend, budget burn, anomalies, network $ and cluster events → Slack, PagerDuty, Opsgenie, Teams, webhooks, Alertmanager |
-| — | **Agents**: daily briefings (text + voice), "Ask KubeHero" investigations that cite evidence, and an **MCP server** so Claude can query your fleet — read-only, BYO Anthropic key |
+| — | **Agents**: daily briefings (text + voice), "Ask KubeHero" investigations that cite evidence, and an **MCP server** so Claude can query your fleet — read-only, BYO Anthropic key. Opt in to [agent actions](https://kubehero.io/docs/agent-actions) and agents can propose changes that an admin approves and the operator applies; they never hold cluster credentials |
 
 It keeps what you already run: Prometheus scrapes it, Grafana reads its logs as a Loki datasource, OpenCost consumers read its allocation API.
 

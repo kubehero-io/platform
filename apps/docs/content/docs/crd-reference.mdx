@@ -16,7 +16,7 @@ metadata:
     kubehero.kubehero.io/armed: "true"
 ```
 
-It's set by a human — from the dashboard, with `kubehero cap --arm`, or with `kubectl annotate` — never by the operator or the advisor. Each policy reports an `Armed` condition. Setting `humanArm: false` removes the gate for that policy; don't, in production.
+It's set by a human — from the dashboard, with `kubehero cap --arm`, or with `kubectl annotate`. For dashboard and CLI arming, the operator picks the request up from the control plane within about 30 seconds and writes the annotation, recording who asked. The advisor never arms anything. Each policy reports an `Armed` condition. Setting `humanArm: false` removes the gate for that policy; don't, in production.
 
 ## BudgetPolicy
 
@@ -138,12 +138,18 @@ spec:
 | `adjustLimits` | bool | `false` | also scale limits, keeping the limit:request ratio |
 | `targetUtilization` | int 1–100 | | alternative to headroom: `headroom = 100 / target − 1` |
 | `exclude[]` | string | | workload names to skip |
+| `targets[]` | string | | limit the policy to these workloads in scope: `Deployment/name`, `StatefulSet/name` or a bare name. At most 64. Empty means every workload in scope |
+| `reductionsOnly` | bool | `false` | never raise a request or limit; a container that needs more is skipped |
 | `safety.observationWindow` | duration | `7d` | 1h – 90d |
 | `safety.p95HeadroomPct` | int | `15` | headroom over the sized percentile |
 | `safety.maxChangePerDay` | int | `1` | per workload per UTC day; `0` blocks all changes |
 | `safety.minReplicas` | int | `1` | skip workloads with fewer replicas |
 
 Workloads annotated `kubehero.io/rightsizing: "disabled"` are always skipped.
+
+`targets` and `reductionsOnly` are new in 0.4. Helm does not update CRDs on upgrade, so apply the chart's `crds/` when you move from 0.3 (see [What's new](/docs/whats-new)).
+
+An approved [agent proposal](/docs/agent-actions) is applied as a short-lived policy named `kh-proposal-<id>` in the operator's namespace: one target, `reductionsOnly: true`, `mode: apply`. The operator creates it, reports the result and removes it. It refuses to act on such a policy unless it has exactly one target.
 
 ### Status
 

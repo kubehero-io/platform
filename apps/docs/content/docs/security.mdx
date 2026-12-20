@@ -51,6 +51,22 @@ kubectl get rightsizingpolicy,ceilingpolicy,budgetpolicy -A \
 
 Every applied rightsizing change records the previous resources on the workload (`kubehero.io/rightsize-previous`) and can be reverted with `kubehero undo`.
 
+## Agents propose, they don't write
+
+With [agent actions](/docs/agent-actions) on (`agents.enabled`, off by default), an agent token can file a proposal. It cannot approve one, and it holds no Kubernetes credentials. Check it:
+
+```bash
+# An agent token is refused on approval, token management and every other write.
+curl -s -X POST "$KUBEHERO_ENDPOINT/kubehero.v1.ProposalService/ApproveProposal" \
+  -H "Authorization: Bearer $AGENT_TOKEN" -H "Content-Type: application/json" \
+  -d '{"id":"00000000-0000-0000-0000-000000000000"}'        # permission_denied
+
+kubehero proposals list --state all                        # who proposed, who approved, what happened
+kubectl -n kubehero-system get rightsizingpolicy -l kubehero.kubehero.io/proposal   # in-flight proposal policies
+```
+
+The control plane refuses to enable agent actions when anonymous requests are allowed, and the chart refuses to render that combination. Protected namespaces are checked by the control plane and again by the operator.
+
 ## The advisor can't act
 
 The advisor's ServiceAccount has no role bindings.
@@ -77,6 +93,7 @@ With network policies enabled (`networkPolicies.enabled: true`), you can also re
 ## Authentication and roles
 
 - **API keys** with roles `owner`, `admin`, `auditor`, `member`, `viewer` (`controlPlane.auth.apiKeysSecret`).
+- **Managed tokens** from `kubehero tokens create`, with an expiry and a role, including `agent`: reads what a viewer reads, may file proposals, can never approve or write anything else. Only the SHA-256 hash is stored; revoking takes effect within seconds.
 - **Per-cluster enrollment tokens** from `kubehero cluster add` — only their SHA-256 hash is stored.
 - **OIDC** with JWKS signature verification and group → role mapping (`controlPlane.auth.oidc.*`). The **SCIM 2.0** endpoint is a preview and does not control access yet.
 - `controlPlane.auth.requireAuth: true` (default) rejects anonymous RPCs; the compatibility APIs (Loki, OTLP, Pyroscope, OpenCost) and the advisor use the same tokens.
@@ -85,17 +102,17 @@ See [Identity](/docs/integrations/identity).
 
 ## Audit log
 
-Policy changes, arming, enforcement actions and rightsizing applies are written to an append-only table, each row signed with the HMAC key in the `kubehero-control-plane` Secret (`audit-hmac-key`). `ListAuditLog` (auditor role) exports them.
+Policy changes, arming, enforcement actions, rightsizing applies, token creation and revocation, and every step of a proposal (filed, approved, rejected, applied, withdrawn) are written to an append-only table, each row signed with the HMAC key in the `kubehero-control-plane` Secret (`audit-hmac-key`). `ListAuditLog` (auditor role) exports them.
 
 ## Supply chain
 
 Images are signed with cosign (keyless, by the release workflow) and carry SPDX SBOM attestations; releases are scanned with Trivy.
 
 ```bash
-cosign verify ghcr.io/kubehero-io/control-plane:0.3.4 \
+cosign verify ghcr.io/kubehero-io/control-plane:0.4.0 \
   --certificate-identity-regexp 'https://github.com/kubehero-io/platform/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
-cosign verify-attestation --type spdxjson ghcr.io/kubehero-io/control-plane:0.3.4 \
+cosign verify-attestation --type spdxjson ghcr.io/kubehero-io/control-plane:0.4.0 \
   --certificate-identity-regexp 'https://github.com/kubehero-io/platform/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

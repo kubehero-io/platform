@@ -1,0 +1,179 @@
+---
+title: Agent actions
+seoTitle: "Let AI agents cut Kubernetes waste without cluster credentials"
+description: How AI agents propose rightsizing, alert rules and silences in KubeHero, how an admin approves them, and how the operator applies and undoes each change. Agents never hold cluster credentials.
+---
+
+Agents in KubeHero can do more than advise. An agent can **propose** a change, an admin **approves** it, and the cluster's **operator** makes it.
+
+Agents never hold cluster credentials. They propose; a human approves. The operator makes the change through the same guards as any policy, and you can undo it.
+
+This is off by default. An install that never turns it on behaves exactly as before.
+
+## What an agent can propose
+
+| Kind | What it asks for | Who applies it |
+|---|---|---|
+| `rightsizing.apply` | Reduce the CPU and memory requests of one Deployment or StatefulSet to what KubeHero measured. | The operator in that cluster |
+| `alert_rule.upsert` | Create an alert rule, or change the query, threshold and timing of an existing one. | The control plane, when approved |
+| `silence.create` | Silence one alert for up to 24 hours. | The control plane, when approved |
+
+Not in this release: scale-ups, budget and ceiling policies, image or CVE patching, and approval without a human. See the [roadmap](/docs/roadmap).
+
+## How a change flows
+
+```
+agent      propose_action(kind, target, rationale, evidence)
+KubeHero   checks the target, measures the change itself, stores the proposal
+admin      approves or rejects, in the dashboard or with the CLI
+operator   picks it up within about 30 seconds, applies it through every guard
+operator   reports what it changed, with an id you can undo
+```
+
+Four rules hold at every step:
+
+1. **The agent picks the target, never the numbers.** A rightsizing proposal carries no sizes. KubeHero measures the workload when the proposal is filed, again when it is approved, and the operator measures a third time when it applies. If the recommendation is gone by approval time, the proposal is closed and nothing changes.
+2. **An agent cannot approve.** Approving and rejecting need the `admin` role. The `agent` role is refused on those calls, on token management and on every other write in KubeHero.
+3. **Only the operator writes to a workload.** It applies the change as a `RightsizingPolicy` limited to that one workload, reductions only. Every [rightsizing guard](/docs/rightsizing#guards-in-apply-mode) still applies: at most 50% per change, at most one change per workload per day, medium confidence or better, and no memory cut below what the workload has used or after an OOM kill.
+4. **Everything is recorded.** Filing, approving, rejecting, applying and withdrawing each write a signed row to the [audit log](/docs/security#audit-log) with the agent's token name.
+
+Because the guards apply, the first step can be smaller than the proposal's summary. A proposal to go from 16 cores to 3.6 applies as 16 to 8. The agent can propose again the next day.
+
+## Turn it on
+
+Agent actions need sign-in to be required (`controlPlane.auth.requireAuth: true`, the default) and Postgres.
+
+```bash
+helm upgrade kubehero oci://ghcr.io/kubehero-io/charts/kubehero \
+  -n kubehero-system --reuse-values --set agents.enabled=true
+```
+
+<Callout type="warn" title="Upgrading from 0.3? Apply the CRDs first">
+  Helm does not update CustomResourceDefinitions on `helm upgrade`, and rightsizing proposals need two new
+  `RightsizingPolicy` fields. Apply the 0.4 CRDs once, with the command below. Without them the operator refuses
+  every rightsizing proposal and says why. It never applies a change it cannot confine to one workload.
+</Callout>
+
+```bash
+helm show crds oci://ghcr.io/kubehero-io/charts/kubehero --version 0.4.0 \
+  | kubectl apply --server-side -f -
+```
+
+```yaml
+# values.yaml
+agents:
+  enabled: true
+  # Namespaces (names or globs) a proposal can never target.
+  # kube-system, kube-public, kube-node-lease and the release namespace are always protected.
+  protectedNamespaces: ["payments-prod", "data-*"]
+```
+
+## Give your agent a token
+
+An agent signs in with its own token. Create one per agent, so the audit log says which agent asked for what.
+
+```bash
+kubehero tokens create finops-bot --namespace shop --namespace "staging-*" --expires 30d
+```
+
+The secret is printed once. Only its SHA-256 hash is stored.
+
+| Flag | Meaning |
+|---|---|
+| `--role` | `agent` (default), `viewer`, `member`, `auditor` or `admin` |
+| `--expires` | Lifetime. Agent tokens default to 30 days and cannot exceed 90 |
+| `--namespace` | Agent only. Limit proposals to these namespaces or globs. A namespace-limited token can only file `rightsizing.apply` |
+| `--cluster` | Agent only. Limit proposals to these clusters |
+| `--kind` | Agent only. Limit proposals to these kinds |
+
+An `agent` token reads what a `viewer` reads and can file, list and withdraw proposals. It cannot approve, reject, create tokens, write telemetry, arm a policy or change an alert rule directly.
+
+```bash
+kubehero tokens list
+kubehero tokens revoke finops-bot     # stops working within seconds
+```
+
+## Connect the agent over MCP
+
+The MCP server stays read-only unless you start it with `--allow-proposals`. That flag adds four tools: `propose_action`, `list_proposals`, `get_proposal` and `withdraw_proposal`. There is no tool to approve, reject or manage tokens.
+
+<Tabs items={["Claude Code", "Claude Desktop"]}>
+  <Tab value="Claude Code">
+```bash
+export KUBEHERO_ENDPOINT=https://kubehero.example.com
+export KUBEHERO_TOKEN=kh_...          # the agent token
+claude mcp add kubehero -- kubehero mcp --allow-proposals
+```
+  </Tab>
+  <Tab value="Claude Desktop">
+```json
+{
+  "mcpServers": {
+    "kubehero": {
+      "command": "kubehero",
+      "args": ["mcp", "--allow-proposals"],
+      "env": {
+        "KUBEHERO_ENDPOINT": "https://kubehero.example.com",
+        "KUBEHERO_TOKEN": "<the agent token>"
+      }
+    }
+  }
+}
+```
+  </Tab>
+</Tabs>
+
+Then ask it something like: *"Find the three most over-provisioned workloads in the shop namespace and propose rightsizing for each, with the evidence."*
+
+Any client that can call the API can file proposals too. `ProposalService.CreateProposal` is the same call the MCP tool makes, and `kubehero proposals create` does it from a shell.
+
+## Review and approve
+
+**In the dashboard**, open **Proposals**. Each one shows the target, what KubeHero measured, the agent's reason and evidence, the expected saving, and Approve and Reject for admins.
+
+**With the CLI:**
+
+```bash
+kubehero proposals list                       # open proposals
+kubehero proposals show 7c1f0a52              # the measured change, evidence, decision
+kubehero proposals approve 7c1f0a52 --reason "matches the capacity review"
+kubehero proposals reject 7c1f0a52 --reason "batch window starts Friday"
+kubehero proposals list --state all
+```
+
+A unique prefix of the id is enough. A proposal nobody decides expires after 7 days. An approved rightsizing proposal the operator has not applied within 2 hours is marked failed.
+
+## Undo
+
+Every applied rightsizing proposal reports a change id:
+
+```bash
+kubehero proposals show 7c1f0a52     # Result: ... undo: kubehero undo rs-5f2c9a1e
+kubehero undo rs-5f2c9a1e
+```
+
+[`kubehero undo`](/docs/cli#kubehero-undo) restores the previous requests with your own kubeconfig and marks the workload so the operator leaves it alone. Alert rules and silences are undone where you manage them: edit or delete the rule, expire the silence.
+
+## Limits
+
+| Limit | Value |
+|---|---|
+| Proposals per author | 60 an hour |
+| Duplicate open proposals for the same change | Refused; the existing one is returned |
+| Proposal lifetime before a decision | 7 days |
+| Time for the operator to apply after approval | 2 hours, then failed |
+| Silence length | 24 hours at most |
+| Alert rule proposals | Cannot set or change notification channels |
+| Agent token lifetime | 30 days by default, 90 at most |
+| Protected namespaces | Never a target, checked by the control plane and again by the operator |
+
+## What can go wrong
+
+- **An agent files a bad proposal.** It is a request, not a change. It sits in the inbox until an admin decides, and it shows KubeHero's measurement beside the agent's reasoning.
+- **An agent token leaks.** Whoever holds it can read what a viewer reads and file proposals inside the token's limits. It cannot approve them. Revoke it with `kubehero tokens revoke`.
+- **An admin approves something they should not have.** The operator's guards bound the change, and `kubehero undo` reverts it.
+- **The operator is offline.** Nothing applies. The proposal fails after 2 hours and can be filed again.
+
+To stop everything, set `agents.enabled=false`. Open proposals stay in the database, nothing can be filed or approved, and the operator is handed no actions.
+
+Next: [Agents & MCP](/docs/agents) for briefings and investigations, [Rightsizing](/docs/rightsizing) for the guards, [Security](/docs/security) for how to verify all of this.

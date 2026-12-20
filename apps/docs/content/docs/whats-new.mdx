@@ -1,19 +1,38 @@
 ---
 title: What's new
-seoTitle: "What's new in KubeHero 0.3: releases, fixes and upgrade notes"
-description: What changed in each KubeHero 0.3 release, who should upgrade, and how. The short version of the changelog.
+seoTitle: "What's new in KubeHero 0.4: agent actions, releases and upgrade notes"
+description: What changed in each KubeHero release, who should upgrade, and how. The short version of the changelog.
 ---
 
-The current release is **0.3.4** (19 December 2026). Every 0.3.x release upgrades in place, with no API, schema or chart-values changes:
+The current release is **0.4.0** (20 December 2026).
 
 ```bash
+# 0.4 adds two fields to the RightsizingPolicy CRD. Helm does not update CRDs, so apply them once:
+helm show crds oci://ghcr.io/kubehero-io/charts/kubehero --version 0.4.0 \
+  | kubectl apply --server-side -f -
+
 helm upgrade kubehero oci://ghcr.io/kubehero-io/charts/kubehero \
   -n kubehero-system --reuse-values
 ```
 
 The full record is in the [changelog](/changelog), which also has an [Atom feed](/changelog/feed.xml). What is planned next is on the [roadmap](/docs/roadmap).
 
-## 0.3.4: no node limit, and nothing on screen that isn't real
+## 0.4.0: agents that propose, and a dashboard that moves
+
+*20 December 2026. Nothing changes until you turn agent actions on.*
+
+- **Agents can ask for a change.** With [agent actions](/docs/agent-actions) on, an agent files a proposal to rightsize one workload, add or tune an alert rule, or silence an alert. An admin approves it in the new **Proposals** page or with `kubehero proposals approve`. The cluster's operator applies it through every rightsizing guard, and `kubehero undo` reverts it. Agents never hold cluster credentials and cannot approve. Off by default (`agents.enabled`).
+- **The agent picks the target, never the numbers.** A rightsizing proposal carries no sizes. KubeHero measures the workload when the proposal is filed, when it is approved and when it is applied.
+- **API tokens you can manage.** `kubehero tokens create|list|revoke`, with an `agent` role, an expiry, and limits by namespace, cluster and kind. Only a hash is stored.
+- **MCP proposal tools, opt-in.** `kubehero mcp --allow-proposals` adds `propose_action`, `list_proposals`, `get_proposal` and `withdraw_proposal`. Without the flag the server is read-only as before. There is no tool to approve.
+- **Arming from the dashboard and CLI reaches the cluster.** `kubehero cap --arm` and the dashboard's arm button used to record the request without the operator seeing it. The operator now syncs with the control plane every 30 seconds and applies it.
+- **The dashboard moves.** Views ease in, numbers roll, charts draw themselves, and the active mark glides between items. On narrow screens the icon sidebar slides open with labels, and can be pinned. All motion is off when your system asks for reduced motion.
+
+## 0.3.x
+
+Every 0.3.x release upgrades in place, with no API, schema or chart-values changes.
+
+### 0.3.4: no node limit, and nothing on screen that isn't real
 
 *19 December 2026. Upgrade if you run the dashboard: its Next.js version had two critical advisories.*
 
@@ -23,13 +42,13 @@ The full record is in the [changelog](/changelog), which also has an [Atom feed]
 - **A connected store never returns sample rows.** A fresh install shows an empty audit log until the first real entry. The posture page is labelled a preview until vulnerability ingest exists.
 - **SCIM is marked as a preview.** Access is decided by OIDC group claims and API keys. See [Identity](/docs/integrations/identity).
 
-## 0.3.3: eBPF profiles on a laptop cluster
+### 0.3.3: eBPF profiles on a laptop cluster
 
 *29 September 2026.*
 
 - **CPU profiling on kind, k3d and Docker Desktop.** On these, every Kubernetes node is a container sharing one kernel, and the profiler used to switch itself off. It now profiles each node's own pods. See [Profiling](/docs/profiling).
 
-## 0.3.2: the advisor checks who is asking
+### 0.3.2: the advisor checks who is asking
 
 *29 September 2026. Upgrade if you run the advisor without network policies, which is the default.*
 
@@ -37,13 +56,13 @@ The full record is in the [changelog](/changelog), which also has an [Atom feed]
 - **`kubehero mcp --http` refuses cross-origin browser requests**, so a web page cannot drive a local MCP server that holds your token.
 - **End-to-end tests cover every product path** on each change, including an in-place upgrade from the previous release with live data.
 
-## 0.3.1: the dashboard fits a phone
+### 0.3.1: the dashboard fits a phone
 
 *28 September 2026.*
 
 - Six dashboard pages no longer scroll sideways on narrow screens.
 
-## 0.3.0: every signal, every dollar, one agent
+### 0.3.0: every signal, every dollar, one agent
 
 *28 September 2026.*
 

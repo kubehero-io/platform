@@ -5,6 +5,97 @@ Every release, newest first. The same notes, with more context, are at
 to `ghcr.io/kubehero-io/<image>:<version>` and the chart to
 `oci://ghcr.io/kubehero-io/charts/kubehero`, all signed with cosign.
 
+## v0.4.0 — 2026-12-20
+
+Agents can now ask for a change. They file a proposal, an admin approves
+it, and the cluster's operator applies it. Agents never hold cluster
+credentials. The feature is off by default, and an install that leaves
+it off behaves as 0.3.4 does.
+
+**Upgrading from 0.3:** this release adds two fields to the
+`RightsizingPolicy` CRD and Helm does not update CRDs. Apply them once,
+then upgrade as usual:
+
+```bash
+helm show crds oci://ghcr.io/kubehero-io/charts/kubehero --version 0.4.0 \
+  | kubectl apply --server-side -f -
+helm upgrade kubehero oci://ghcr.io/kubehero-io/charts/kubehero \
+  -n kubehero-system --reuse-values
+```
+
+The control plane applies Postgres migration `0004` on start.
+
+### Agent actions (off by default)
+
+- **Proposals.** `ProposalService` takes three kinds: `rightsizing.apply`
+  (reduce one Deployment or StatefulSet to what KubeHero measured),
+  `alert_rule.upsert` and `silence.create` (24 hours at most). An agent
+  names the target and gives a reason and evidence. It never supplies
+  sizes: the control plane measures when the proposal is filed and again
+  when it is approved, and the operator measures when it applies.
+- **Approval needs an admin.** The `agent` role is refused on approve,
+  reject, token management and every other write. Tests cover each
+  role against each call.
+- **The operator applies.** It pulls approved actions from the control
+  plane every 30 seconds and applies each one as a `RightsizingPolicy`
+  limited to that one workload, reductions only, through every existing
+  guard. It reports the result and a change id for `kubehero undo`.
+- **Limits.** 60 proposals an hour per author, duplicates refused,
+  proposals expire after 7 days, protected namespaces are checked by the
+  control plane and by the operator, and alert-rule proposals cannot
+  touch notification channels.
+- **Turn it on** with `agents.enabled=true`. It needs
+  `controlPlane.auth.requireAuth=true`; the chart refuses to render
+  otherwise and the control plane refuses to enable it.
+  `agents.protectedNamespaces` adds namespaces a proposal can never
+  target.
+- Guide: <https://kubehero.io/docs/agent-actions>.
+
+### Tokens
+
+- **Managed API tokens.** `TokenService` and `kubehero tokens
+  create|list|revoke`. Tokens have a role (including the new `agent`
+  role), an expiry, and for agents optional limits by cluster, namespace
+  and proposal kind. Only a SHA-256 hash is stored, and a revoked token
+  stops working within seconds. Install-time API keys and OIDC work as
+  before.
+
+### CLI and MCP
+
+- `kubehero proposals list|show|approve|reject|withdraw|create`.
+- `kubehero mcp --allow-proposals` adds `propose_action`,
+  `list_proposals`, `get_proposal` and `withdraw_proposal`. Without the
+  flag the server exposes the same 13 read-only tools as before. There
+  is no tool to approve.
+
+### Operator
+
+- `RightsizingPolicy` gains `targets` (limit a policy to named
+  workloads) and `reductionsOnly` (never raise a request or limit).
+- The operator refuses a proposal policy that is not confined to one
+  workload, and checks with a dry run that the installed CRD keeps the
+  new fields. On a 0.3 CRD it fails the proposal with a message that
+  says to apply `crds/`; it does not widen the change.
+
+### Fixed
+
+- **Arming from the dashboard and `kubehero cap --arm` reaches the
+  cluster.** The control plane recorded the request but nothing carried
+  it to the operator, so only `kubectl annotate` armed a policy. The
+  operator now reports its policies to the control plane and applies arm
+  and disarm requests, recording who asked.
+
+### Dashboard
+
+- **Proposals.** An inbox for what agents have proposed, with KubeHero's
+  own measurement, the evidence, approve and reject for admins, and the
+  result and undo command once applied.
+- **Motion.** Views ease in, numbers roll, charts draw themselves and the
+  active mark glides between sidebar items and tabs. Off under
+  `prefers-reduced-motion`. No new dependencies.
+- **A sidebar you can read on narrow screens.** The icon rail slides open
+  with labels on hover or keyboard focus and can be pinned.
+
 ## v0.3.4 — 2026-12-19
 
 A security and honesty patch. Upgrade the dashboard: its Next.js version

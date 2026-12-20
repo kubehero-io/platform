@@ -90,3 +90,10 @@ To keep logs longer, change the TTL on your ClickHouse (`ALTER TABLE logs MODIFY
 ## Upgrading
 
 `helm upgrade` with the new chart version. The control plane applies new ClickHouse and Postgres migrations on start — they're versioned and recorded, and applied once. Read the [changelog](/changelog)'s upgrade notes for each release.
+
+Helm installs CRDs once and never updates them. When a release changes a CRD (0.4.0 does), apply them before upgrading:
+
+```bash
+helm show crds oci://ghcr.io/kubehero-io/charts/kubehero --version 0.4.0 \
+  | kubectl apply --server-side -f -
+```

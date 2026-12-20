@@ -142,6 +142,11 @@ if [ -n "${E2E_UPGRADE_FROM:-}" ]; then
   pf_stop
 fi
 
+if [ -n "${E2E_UPGRADE_FROM:-}" ]; then
+  # Helm never updates CRDs on upgrade; the upgrade notes say to apply
+  # them first, so the upgrade path does exactly that.
+  kubectl apply --server-side --force-conflicts -f "$CHART/crds" >/dev/null && ok "CRDs from the chart under test applied" || fail "applying CRDs"
+fi
 step "installing the chart under test (embedded stores, auth required)"
 # The optional subcharts (all off by default) aren't vendored, and helm
 # refuses to install a chart whose declared dependencies are missing.
@@ -149,6 +154,7 @@ helm dependency update "$CHART" >/dev/null
 helm upgrade --install kubehero "$CHART" -n "$NS" --create-namespace \
   --set image.registry="" --set image.repository=kubehero --set image.tag="$TAG" \
   --set image.pullPolicy=IfNotPresent "${SIZING[@]}" \
+  --set agents.enabled=true \
   --wait --timeout 10m >/dev/null
 ok "chart installed"
 helm test kubehero -n "$NS" --logs >/dev/null && ok "helm test passed" || fail "helm test failed"
@@ -275,6 +281,61 @@ note "checkout cpu request $CPU_BEFORE → $(checkout_cpu) ($CHANGE_ID)"
 kubectl -n shop get deploy checkout -o json | jq -e '.metadata.annotations["kubehero.io/rightsize-previous"] // "" | length > 0' >/dev/null \
   && ok "previous resources recorded for undo" || fail "no kubehero.io/rightsize-previous annotation"
 kubectl -n "$NS" delete rightsizingpolicy e2e-shop --wait=true >/dev/null
+
+# ─── 8b. agent actions: propose → approve → the operator answers ────────
+# An agent token files a proposal, cannot approve it, an admin approves,
+# and the operator picks it up and reports a result. With minutes of
+# history the operator's own guards (confidence, observation window)
+# usually refuse the change; both outcomes prove the whole path, and a
+# refusal must name a guard, never an error.
+AGENT=$(rpc TokenService/CreateToken '{"name":"e2e-agent","role":"agent","expiresIn":"1d"}' | jq -r '.secret // empty')
+[ -n "$AGENT" ] && ok "agent token created" || fail "TokenService/CreateToken returned no secret"
+agent_rpc() { # agent_rpc <Service/Method> <json>: the same call with the agent's token
+  curl -sS --max-time 60 -X POST "http://127.0.0.1:$PORT/kubehero.v1.$1" \
+    -H "Content-Type: application/json" -H "Connect-Protocol-Version: 1" \
+    -H "Authorization: Bearer $AGENT" -d "$2"
+}
+[ "$(agent_rpc ControlPlaneService/WhoAmI '{}' | jq -r .role)" = "agent" ] && ok "agent token authenticates as agent" || fail "agent WhoAmI"
+[ "$(agent_rpc TokenService/CreateToken '{"name":"sneaky","role":"admin"}' | jq -r .code)" = "permission_denied" ] \
+  && ok "an agent cannot mint tokens" || fail "agent created a token"
+out=$(agent_rpc ProposalService/CreateProposal '{"kind":"rightsizing.apply","clusterId":"kind-e2e","target":"kube-system/Deployment/coredns","rationale":"e2e"}')
+jq -e '(.code // "") != "" and (.proposal == null)' <<<"$out" >/dev/null && ok "protected namespaces cannot be proposed" || fail "kube-system proposal accepted: $out"
+PID=""
+propose() {
+  local w
+  w=$(rpc CostService/ListRightsizing '{"clusterId":"kind-e2e","namespace":"shop"}' \
+    | jq -r '[.recommendations[]? | select(.direction == "downsize" and (.workloadKind | ascii_downcase) == "deployment") | .workload] | unique | (map(select(. != "checkout")) + .)[0] // empty')
+  [ -n "$w" ] || return 1
+  PID=$(agent_rpc ProposalService/CreateProposal "$(jq -nc --arg t "shop/Deployment/$w" \
+    '{kind: "rightsizing.apply", clusterId: "kind-e2e", target: $t, rationale: "e2e: requests are well above usage",
+      evidence: [{type: "note", ref: "e2e"}]}')" | jq -r '.proposal.id // empty')
+  [ -n "$PID" ]
+}
+eventually "an agent files a rightsizing proposal"        240 propose
+prop() { rpc ProposalService/GetProposal "$(jq -nc --arg id "$PID" '{id: $id}')"; }
+prop | jq -e '.proposal.state == "proposed" and .proposal.createdByRole == "agent" and ((.proposal.changes // []) | length > 0)' >/dev/null \
+  && ok "the proposal carries KubeHero's own measurement" || fail "proposal: $(prop | head -c 600)"
+note "proposal $PID: $(prop | jq -r .proposal.summary)"
+[ "$(agent_rpc ProposalService/ApproveProposal "$(jq -nc --arg id "$PID" '{id: $id}')" | jq -r .code)" = "permission_denied" ] \
+  && ok "an agent cannot approve" || fail "agent approved its own proposal"
+[ "$(prop | jq -r .proposal.state)" = "proposed" ] || fail "the refused approval changed the proposal"
+out=$(rpc ProposalService/ApproveProposal "$(jq -nc --arg id "$PID" '{id: $id, reason: "e2e"}')")
+[ "$(jq -r '.proposal.state // empty' <<<"$out")" = "approved" ] && ok "an admin approves" || fail "approve: $out"
+answered() { prop | jq -e '(.proposal.state == "applied" or .proposal.state == "failed") and ((.proposal.result // "") | length > 0)'; }
+eventually "the operator picks the proposal up and reports"  420 answered
+P_STATE=$(prop | jq -r .proposal.state); P_RESULT=$(prop | jq -r .proposal.result)
+note "operator: $P_STATE · $P_RESULT"
+if [ "$P_STATE" = "applied" ]; then
+  prop | jq -e '(.proposal.changeIds // []) | length > 0' >/dev/null && ok "applied, with a change id to undo" || fail "applied without a change id"
+else
+  grep -qiE 'crds/|rejected the policy|removed before|did not evaluate|was not found|not supported|internal|panic' <<<"$P_RESULT" \
+    && fail "the operator failed the proposal for a reason that is not a guard: $P_RESULT" || ok "the operator's guards refused it, and said why"
+fi
+no_policy() { [ -z "$(kubectl -n "$NS" get rightsizingpolicy -l kubehero.kubehero.io/proposal -o name 2>/dev/null)" ]; }
+eventually "the proposal's policy is cleaned up"          120 no_policy
+rpc TokenService/RevokeToken '{"id":"e2e-agent"}' >/dev/null
+revoked() { [ "$(agent_rpc ControlPlaneService/WhoAmI '{}' | jq -r .code)" = "unauthenticated" ]; }
+eventually "a revoked agent token stops working"           60 revoked
 
 # ─── 9. agents: advisor ──────────────────────────────────────────────────
 pf kubehero-advisor "$APORT" 8083

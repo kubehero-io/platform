@@ -477,7 +477,7 @@ func (s *Syncer) outcome(rp *kubeherov1.RightsizingPolicy, a *kuberov1.ClusterAc
 		return "failed", fmt.Sprintf("%s %s/%s was not found, or it opted out of rightsizing",
 			a.GetWorkloadKind(), a.GetNamespace(), a.GetWorkload()), nil, true
 	}
-	return "failed", "nothing to change: the workload's requests already match what KubeHero measures", nil, true
+	return "failed", "nothing to change right now: no recommendation for this workload passed the confidence and observation-window checks", nil, true
 }
 
 func describe(c kubeherov1.PlannedChange) string {

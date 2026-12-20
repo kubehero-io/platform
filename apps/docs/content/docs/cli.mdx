@@ -125,9 +125,34 @@ Streams each tool call as it runs, then prints the answer, evidence and proposal
 ```bash
 kubehero mcp                 # stdio — for Claude Desktop, Claude Code and other MCP hosts
 kubehero mcp --http :8765    # streamable HTTP; a bare port binds 127.0.0.1
+kubehero mcp --allow-proposals   # also expose the proposal tools (never approve)
 ```
 
-See [Agents & MCP](/docs/agents#mcp-server) for client configuration.
+Read-only unless you pass `--allow-proposals`. See [Agents & MCP](/docs/agents#mcp-server) for client configuration and [Agent actions](/docs/agent-actions) for proposals.
+
+## Proposals
+
+```bash
+kubehero proposals list                         # open proposals; --state all for everything
+kubehero proposals show 7c1f0a52                # the measured change, evidence and decision
+kubehero proposals approve 7c1f0a52 --reason "matches the capacity review"
+kubehero proposals reject 7c1f0a52 --reason "batch window starts Friday"
+kubehero proposals withdraw 7c1f0a52
+kubehero proposals create --kind rightsizing.apply --cluster prod-eu \
+  --target shop/Deployment/cart --rationale "requests are 4x the p95"
+```
+
+Review what agents have proposed. `approve` and `reject` need the `admin` role; a unique prefix of the id is enough. `list` flags: `--state`, `--cluster`, `--kind`, `--mine`, `--limit`. `create` flags: `--kind`, `--cluster`, `--target`, `--rationale`, `--params` (JSON, not used by rightsizing), `--evidence type=reference` (repeatable). See [Agent actions](/docs/agent-actions).
+
+## Tokens
+
+```bash
+kubehero tokens create finops-bot --namespace shop --expires 30d   # prints the secret once
+kubehero tokens list
+kubehero tokens revoke finops-bot
+```
+
+Admin only. Flags for `create`: `--role` (`agent` by default; `viewer`, `member`, `auditor`, `admin`), `--expires` (agent tokens default to 30 days and cannot exceed 90; others cannot exceed 366), and for agent tokens `--cluster`, `--namespace` and `--kind` to limit what they can propose.
 
 ## Policies
 

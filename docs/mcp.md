@@ -92,12 +92,31 @@ server warns when it listens beyond loopback.
 | `get_briefing` | The advisor's briefing and guarded proposals | `AdvisorService.GetBriefing` |
 | `investigate` | An investigation: answer, cited evidence, steps, proposals | `AdvisorService.Investigate` |
 
-Every tool is annotated `readOnlyHint: true`. Inputs are validated
+Every tool in this table is annotated `readOnlyHint: true`. Inputs are validated
 (enums, lengths, LogQL shape, namespace/service name syntax) before any
 call; invalid input comes back as a tool error the model can correct.
 Results are compact JSON capped at 16 KB so a single call can't flood the
 model's context — narrow the query (filters, `limit`, a shorter window)
 when a result says it was truncated.
+
+## Proposal tools (opt-in)
+
+`kubehero mcp --allow-proposals` adds four tools so an assistant can ask
+for a change. It needs agent actions turned on in the install
+(`agents.enabled=true`) and a token with the `agent`, `member` or `admin`
+role.
+
+| Tool | What it does | Backing RPC |
+|---|---|---|
+| `propose_action` | File a proposal: `rightsizing.apply`, `alert_rule.upsert` or `silence.create` | `ProposalService.CreateProposal` |
+| `list_proposals` | List proposals and their state | `ProposalService.ListProposals` |
+| `get_proposal` | One proposal with the measured change and the result | `ProposalService.GetProposal` |
+| `withdraw_proposal` | Take back a proposal the assistant filed | `ProposalService.WithdrawProposal` |
+
+There is no tool to approve or reject a proposal, or to manage tokens.
+A rightsizing proposal names a workload and carries no sizes: KubeHero
+measures the change itself. See
+[Agent actions](https://kubehero.io/docs/agent-actions).
 
 ## Example prompts
 
@@ -112,5 +131,8 @@ when a result says it was truncated.
   `viewer` token when the assistant only needs to read.
 - stdio mode speaks the protocol on stdout; logs and warnings go to
   stderr.
-- Nothing the assistant does can mutate the cluster or KubeHero state:
-  the tool set has no write operations.
+- Without `--allow-proposals`, nothing the assistant does can mutate the
+  cluster or KubeHero state: the tool set has no write operations.
+- With `--allow-proposals`, the assistant can file and withdraw
+  proposals. A proposal changes nothing until an admin approves it; use
+  an `agent` token, which can never approve.

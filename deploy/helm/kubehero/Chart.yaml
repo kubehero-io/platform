@@ -3,8 +3,8 @@ name: kubehero
 description: Kubernetes observability and cost monitoring in one install. Cost allocation, logs, continuous profiling, eBPF network cost, alerting, guarded rightsizing and read-only AI agents for EKS, GKE and AKS.
 icon: https://kubehero.io/kubehero_logo_icon.png
 type: application
-version: 0.3.4
-appVersion: "0.3.4"
+version: 0.4.0
+appVersion: "0.4.0"
 kubeVersion: ">=1.28-0"
 maintainers:
   - name: KubeHero

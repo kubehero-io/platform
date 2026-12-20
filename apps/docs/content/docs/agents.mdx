@@ -12,6 +12,8 @@ KubeHero's agentic layer is the **advisor** service. It does three things over t
 
 The constraint comes first, because everything else follows from it: **the advisor is read-only by construction.** It runs under a ServiceAccount with no role bindings, holds no Kubernetes credentials, and calls only the control plane's read RPCs. Its output is text and *proposals* — never a write.
 
+Since 0.4, agents can also ask for a change. With [agent actions](/docs/agent-actions) turned on, an agent files a proposal, an admin approves it, and the operator applies it. The agent still holds no cluster credentials. That feature is off by default.
+
 ## Brains
 
 | Brain | When | What leaves the cluster |
@@ -99,6 +101,8 @@ kubehero undo <id>    →  previous resources restored
 
 At no point does the model hold the pen.
 
+With [agent actions](/docs/agent-actions) turned on there is a second path with the same ending: the agent files a proposal through the API, an admin approves it in the dashboard, and the operator applies it to that one workload.
+
 ## MCP server
 
 `kubehero mcp` runs a Model Context Protocol server exposing KubeHero as **read-only tools**:
@@ -106,6 +110,8 @@ At no point does the model hold the pen.
 `list_clusters` · `get_cost_allocation` · `get_cost_timeseries` · `list_rightsizing` · `query_logs` · `get_log_patterns` · `get_top_functions` · `get_service_map` · `list_network_costs` · `list_alerts` · `list_anomalies` · `get_briefing` · `investigate`
 
 Tools call the control plane (and the advisor, for `get_briefing` and `investigate`) with the CLI's configured endpoint and token. `investigate` and `get_briefing` return guarded proposals — the same whitelist applies.
+
+`kubehero mcp --allow-proposals` adds four more tools, `propose_action`, `list_proposals`, `get_proposal` and `withdraw_proposal`, so an agent can ask for a change. There is no tool to approve one. See [Agent actions](/docs/agent-actions).
 
 <Tabs items={["Claude Code", "Claude Desktop", "Streamable HTTP"]}>
   <Tab value="Claude Code">
@@ -149,7 +155,8 @@ No — not because the model behaves, but because the system gives it no way to:
 
 - **Can it evict a pod or patch a Deployment?** No. It has no Kubernetes permissions at all.
 - **Can it write a malicious policy?** It can *propose* one. A proposal is inert until a human applies and arms it, and it passes through your admission control and code review like any manifest.
+- **Can an agent with a token change a workload?** Only by asking. With [agent actions](/docs/agent-actions) on, it can file a proposal for one workload. An admin has to approve it, the operator applies KubeHero's own measurement inside the rightsizing guards, and `kubehero undo` reverts it.
 - **Can a bad answer mislead you?** That is the real risk — the same as a dashboard or a teammate. That's why every claim cites evidence with the query behind it.
 - **What if the API is down or the key is revoked?** The advisor falls back to the rules brain.
 
-Next: [Rightsizing](/docs/rightsizing) for how proposals are applied, [Security](/docs/security) for how to verify all of this.
+Next: [Agent actions](/docs/agent-actions) for letting agents propose changes, [Rightsizing](/docs/rightsizing) for how proposals are applied, [Security](/docs/security) for how to verify all of this.

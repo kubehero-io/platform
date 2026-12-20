@@ -34,7 +34,7 @@ No. The eBPF profiler samples every container on every node. Go and Rust binarie
 
 ## Will KubeHero change my workloads?
 
-Only the operator can, only through a `RightsizingPolicy` in `apply` mode or an escalating `BudgetPolicy` / `CeilingPolicy`, only after a human arms that policy, in bounded steps — and every change can be undone. The collector and the advisor are read-only. See [Rightsizing](/docs/rightsizing).
+Only the operator can, only through a `RightsizingPolicy` in `apply` mode or an escalating `BudgetPolicy` / `CeilingPolicy`, only after a human arms that policy, in bounded steps — and every change can be undone. The collector and the advisor are read-only. If you turn on [agent actions](/docs/agent-actions), an agent can propose a change to one workload; an admin has to approve it before the operator applies it. See [Rightsizing](/docs/rightsizing).
 
 ## Does any data leave my cluster?
 

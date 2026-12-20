@@ -33,6 +33,9 @@ JSON follows protobuf's canonical mapping: `lowerCamelCase` field names, 64-bit 
 | `ProfilesService` | `observe.proto` | `ListProfileTargets`, `GetFlamegraph`, `GetTopFunctions` |
 | `NetworkService` | `observe.proto` | `GetServiceMap`, `ListNetworkCosts` |
 | `AlertsService` | `alerts.proto` | `ListAlertRules`, `UpsertAlertRule`, `DeleteAlertRule`, `TestAlertRule`, `ListAlerts`, `CreateSilence`, `ListSilences`, `DeleteSilence` |
+| `ProposalService` | `agents.proto` | `CreateProposal`, `GetProposal`, `ListProposals`, `WithdrawProposal`, `ApproveProposal`, `RejectProposal` (approve and reject need admin) |
+| `TokenService` | `agents.proto` | `CreateToken`, `ListTokens`, `RevokeToken` (admin) |
+| `ActionService` | `agents.proto` | `SyncCluster`, `ReportAction`: the operator's channel; refuses agents and signed-in users |
 | `AdvisorService` (advisor) | `advisor.proto` | `GetBriefing`, `ListAdvice`, `Investigate`, `InvestigateStream` (server stream) |
 | `PricingService` (pricing engine) | `pricing.proto` | `Quote` |
 
