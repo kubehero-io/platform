@@ -43,7 +43,7 @@ func Root() *cobra.Command {
 	root.AddCommand(scanCmd(), rightsizeCmd(), applyCmd(), quoteCmd(),
 		clusterCmd(), authCmd(), healthCmd(), capCmd(), undoCmd(),
 		logsCmd(), profileCmd(), costCmd(), networkCmd(), alertsCmd(),
-		askCmd(), mcpCmd())
+		askCmd(), mcpCmd(), proposalsCmd(), tokensCmd())
 	return root
 }
 

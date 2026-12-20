@@ -59,6 +59,13 @@ spec:
             - name: CONTROL_PLANE_URL
               value: {{ .Values.operator.controlPlane.url | default (include "kubehero.controlPlaneURL" .) | quote }}
             {{- end }}
+            # Where the operator creates the short-lived policy for an
+            # approved proposal, and a namespace it never resizes.
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef: { fieldPath: metadata.namespace }
+            - name: KUBEHERO_PROTECTED_NAMESPACES
+              value: {{ include "kubehero.protectedNamespaces" . | quote }}
             - name: CLUSTER_ID
               value: {{ .Values.cluster.id | default .Release.Name | quote }}
             {{- with .Values.cluster.labels }}

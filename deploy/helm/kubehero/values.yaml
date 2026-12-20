@@ -180,6 +180,20 @@ operator:
     url: ""
   extraEnv: []
 
+# Agent actions: AI agents (and people) file proposals, an admin
+# approves each one, and this cluster's operator applies it. Agents never
+# hold cluster credentials and cannot approve. Off by default.
+#   https://kubehero.io/docs/agent-actions
+agents:
+  # Turns on the proposal API. Needs controlPlane.auth.requireAuth=true
+  # (the default) and Postgres. When false, nothing can be proposed or
+  # approved and the operator is handed no actions.
+  enabled: false
+  # Extra namespaces (names or globs such as "payments-*") that a
+  # proposal can never target. kube-system, kube-public,
+  # kube-node-lease and the release namespace are always protected.
+  protectedNamespaces: []
+
 pricingEngine:
   enabled: true
   replicas: 1

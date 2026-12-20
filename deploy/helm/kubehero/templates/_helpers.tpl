@@ -155,3 +155,15 @@ seccompProfile:
 {{- end -}}
 {{- join "," $out -}}
 {{- end -}}
+
+{{/*
+Namespaces a proposal may never target, beyond the built-in list: the
+release namespace plus agents.protectedNamespaces.
+*/}}
+{{- define "kubehero.protectedNamespaces" -}}
+{{- $list := list .Release.Namespace -}}
+{{- range .Values.agents.protectedNamespaces -}}
+{{- $list = append $list (toString .) -}}
+{{- end -}}
+{{- join "," ($list | uniq) -}}
+{{- end -}}

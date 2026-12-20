@@ -43,14 +43,36 @@ const (
 	investigateTimeout = 4 * time.Minute
 )
 
-// New builds the MCP server over the given clients.
+// Options tune the server.
+type Options struct {
+	// AllowProposals adds the proposal tools (`kubehero mcp
+	// --allow-proposals`). Without it every tool is read-only.
+	AllowProposals bool
+}
+
+const readOnlyInstructions = "KubeHero is a Kubernetes cost, observability and optimization platform. These tools are " +
+	"read-only views over the user's fleet: cost allocation and trends, rightsizing, logs (LogQL), " +
+	"continuous profiles, the eBPF service map and network costs, alerts and anomalies. For open " +
+	"questions, `investigate` runs KubeHero's own investigation agent. "
+
+// New builds the read-only MCP server over the given clients.
 func New(cl *rpc.Clients, version string) *mcp.Server {
+	return NewWithOptions(cl, version, Options{})
+}
+
+// NewWithOptions builds the MCP server.
+func NewWithOptions(cl *rpc.Clients, version string, o Options) *mcp.Server {
+	instructions := readOnlyInstructions + "Nothing here changes the cluster; " +
+		"proposals come back as policy manifests a human applies through KubeHero's arming flow."
+	if o.AllowProposals {
+		instructions = readOnlyInstructions + "You cannot change the cluster. You can file a proposal with " +
+			"`propose_action`; a person reviews it in KubeHero and, if they approve, KubeHero's operator makes the change. " +
+			"There is no tool to approve a proposal, and a rightsizing proposal carries no sizes: KubeHero applies its own " +
+			"measured recommendation. File a proposal only for something you have evidence for, say why in `rationale`, " +
+			"and check `list_proposals` first so you do not repeat one that is already open."
+	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "kubehero", Title: "KubeHero", Version: version}, &mcp.ServerOptions{
-		Instructions: "KubeHero is a Kubernetes cost, observability and optimization platform. These tools are " +
-			"read-only views over the user's fleet: cost allocation and trends, rightsizing, logs (LogQL), " +
-			"continuous profiles, the eBPF service map and network costs, alerts and anomalies. For open " +
-			"questions, `investigate` runs KubeHero's own investigation agent. Nothing here changes the cluster; " +
-			"proposals come back as policy manifests a human applies through KubeHero's arming flow.",
+		Instructions: instructions,
 	})
 	h := &handlers{cl: cl, now: time.Now}
 	readOnly := &mcp.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: ptr(false)}
@@ -90,6 +112,9 @@ func New(cl *rpc.Clients, version string) *mcp.Server {
 		"Ask KubeHero's investigation agent a free-form question (e.g. \"why did checkout's spend jump last night?\"). It runs "+
 			"its own read-only tools over every signal and returns an answer with cited evidence, the steps it took, and guarded "+
 			"proposals. Can take up to a couple of minutes."), h.investigate)
+	if o.AllowProposals {
+		addProposalTools(s, h)
+	}
 	return s
 }
 
@@ -607,7 +632,11 @@ func (h *handlers) investigate(ctx context.Context, _ *mcp.CallToolRequest, in i
 	return result(res.Msg)
 }
 
-// ToolNames lists the registered tools (docs + tests).
+// ProposalToolNames lists the tools --allow-proposals adds. There is
+// deliberately no approve, reject, token or rule tool.
+var ProposalToolNames = []string{"propose_action", "list_proposals", "get_proposal", "withdraw_proposal"}
+
+// ToolNames lists the read-only tools (docs + tests).
 var ToolNames = []string{
 	"list_clusters", "get_cost_allocation", "get_cost_timeseries", "list_rightsizing", "query_logs",
 	"get_log_patterns", "get_top_functions", "get_service_map", "list_network_costs", "list_alerts",

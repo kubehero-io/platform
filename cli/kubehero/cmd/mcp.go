@@ -22,16 +22,23 @@ import (
 
 func mcpCmd() *cobra.Command {
 	var httpAddr string
+	var allowProposals bool
 	c := &cobra.Command{
 		Use:   "mcp",
-		Short: "Serve KubeHero's read-only tools to AI assistants over MCP",
+		Short: "Serve KubeHero's tools to AI assistants over MCP (read-only by default)",
 		Long: `Run a Model Context Protocol server exposing KubeHero as read-only tools:
 ` + strings.Join(mcpserver.ToolNames, ", ") + `.
 
 Tools call the control plane (and advisor) with this CLI's configured
-endpoint and token. Nothing can change cluster state; investigate and
-get_briefing return guarded proposals a human applies through the
-arming flow.
+endpoint and token. By default nothing here can change anything.
+
+With --allow-proposals the server adds ` + strings.Join(mcpserver.ProposalToolNames, ", ") + `.
+An assistant can then ask for a change; an admin approves or rejects
+it in KubeHero, and the cluster's operator applies an approved one.
+There is no tool that approves. Use a token with the agent role
+(kubehero tokens create <name> --role agent): the server refuses that
+role on every approve, reject, rule and token call. The control plane
+must have agent actions switched on (Helm: agents.enabled=true).
 
 Transports: stdio (default — the host launches the process) or
 streamable HTTP with --http. A bare port (--http :8765) binds
@@ -61,7 +68,7 @@ See docs/mcp.md for details.`,
 			if err != nil {
 				return err
 			}
-			server := mcpserver.New(cl, Version)
+			server := mcpserver.NewWithOptions(cl, Version, mcpserver.Options{AllowProposals: allowProposals})
 			ctx, stop := signal.NotifyContext(cmdContext(cmd), syscall.SIGINT, syscall.SIGTERM)
 			defer stop()
 			if httpAddr == "" {
@@ -72,6 +79,7 @@ See docs/mcp.md for details.`,
 		},
 	}
 	c.Flags().StringVar(&httpAddr, "http", "", "Serve streamable HTTP on this address (e.g. :8765) instead of stdio")
+	c.Flags().BoolVar(&allowProposals, "allow-proposals", false, "Also expose the proposal tools (file, list, show, withdraw; never approve)")
 	return c
 }
 

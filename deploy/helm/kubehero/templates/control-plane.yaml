@@ -70,6 +70,15 @@ spec:
             - name: AUDIT_HMAC_KEY
               valueFrom:
                 secretKeyRef: { name: {{ $cpSecret }}, key: audit-hmac-key }
+            {{- if .Values.agents.enabled }}
+            {{- if not .Values.controlPlane.auth.requireAuth }}
+            {{- fail "agents.enabled=true needs controlPlane.auth.requireAuth=true: without it anyone can approve a proposal" }}
+            {{- end }}
+            - name: KUBEHERO_AGENT_ACTIONS
+              value: "true"
+            {{- end }}
+            - name: KUBEHERO_PROTECTED_NAMESPACES
+              value: {{ include "kubehero.protectedNamespaces" . | quote }}
             - name: KUBEHERO_REQUIRE_AUTH
               value: {{ .Values.controlPlane.auth.requireAuth | toString | quote }}
             {{- if .Values.controlPlane.auth.apiKeysSecret }}

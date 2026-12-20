@@ -28,6 +28,8 @@ type fakeCP struct {
 	kuberov1connect.UnimplementedNetworkServiceHandler
 	kuberov1connect.UnimplementedAlertsServiceHandler
 	kuberov1connect.UnimplementedAdvisorServiceHandler
+	kuberov1connect.UnimplementedProposalServiceHandler
+	kuberov1connect.UnimplementedTokenServiceHandler
 
 	token string
 	srv   *httptest.Server
@@ -57,6 +59,8 @@ func newFakeCP(t *testing.T, token string) *fakeCP {
 	mux.Handle(kuberov1connect.NewNetworkServiceHandler(f, auth))
 	mux.Handle(kuberov1connect.NewAlertsServiceHandler(f, auth))
 	mux.Handle(kuberov1connect.NewAdvisorServiceHandler(f, auth))
+	mux.Handle(kuberov1connect.NewProposalServiceHandler(f, auth))
+	mux.Handle(kuberov1connect.NewTokenServiceHandler(f, auth))
 	mux.HandleFunc("/api/v1/export/focus", func(w http.ResponseWriter, r *http.Request) {
 		if f.token != "" && r.Header.Get("Authorization") != "Bearer "+f.token {
 			http.Error(w, "unauthenticated", http.StatusUnauthorized)

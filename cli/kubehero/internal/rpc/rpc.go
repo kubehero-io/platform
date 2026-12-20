@@ -39,6 +39,9 @@ type Clients struct {
 	Network  kuberov1connect.NetworkServiceClient
 	Alerts   kuberov1connect.AlertsServiceClient
 	Advisor  kuberov1connect.AdvisorServiceClient
+	// Proposals and Tokens are the agent-actions surface.
+	Proposals kuberov1connect.ProposalServiceClient
+	Tokens    kuberov1connect.TokenServiceClient
 
 	// HTTP is the plain client (bearer + TLS settings) for non-RPC
 	// endpoints such as the FOCUS CSV export.
@@ -69,15 +72,17 @@ func New(cfg *config.Config) (*Clients, error) {
 	hc := &http.Client{Transport: transport}
 	opts := []connect.ClientOption{connect.WithProtoJSON(), connect.WithReadMaxBytes(maxResponseBytes)}
 	return &Clients{
-		Control:  kuberov1connect.NewControlPlaneServiceClient(hc, base, opts...),
-		Cost:     kuberov1connect.NewCostServiceClient(hc, base, opts...),
-		Logs:     kuberov1connect.NewLogsServiceClient(hc, base, opts...),
-		Profiles: kuberov1connect.NewProfilesServiceClient(hc, base, opts...),
-		Network:  kuberov1connect.NewNetworkServiceClient(hc, base, opts...),
-		Alerts:   kuberov1connect.NewAlertsServiceClient(hc, base, opts...),
-		Advisor:  kuberov1connect.NewAdvisorServiceClient(hc, advisor, opts...),
-		HTTP:     hc,
-		Endpoint: base,
+		Control:   kuberov1connect.NewControlPlaneServiceClient(hc, base, opts...),
+		Cost:      kuberov1connect.NewCostServiceClient(hc, base, opts...),
+		Logs:      kuberov1connect.NewLogsServiceClient(hc, base, opts...),
+		Profiles:  kuberov1connect.NewProfilesServiceClient(hc, base, opts...),
+		Network:   kuberov1connect.NewNetworkServiceClient(hc, base, opts...),
+		Alerts:    kuberov1connect.NewAlertsServiceClient(hc, base, opts...),
+		Advisor:   kuberov1connect.NewAdvisorServiceClient(hc, advisor, opts...),
+		Proposals: kuberov1connect.NewProposalServiceClient(hc, base, opts...),
+		Tokens:    kuberov1connect.NewTokenServiceClient(hc, base, opts...),
+		HTTP:      hc,
+		Endpoint:  base,
 	}, nil
 }
 
