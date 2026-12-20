@@ -1,9 +1,14 @@
 ---
 title: Cost allocation
+seoTitle: "Kubernetes cost allocation (OpenCost-compatible, FOCUS export)"
 description: OpenCost-compatible allocation by any dimension, idle and shared cost, per-resource cost, forecasts, efficiency and a FinOps FOCUS export.
 ---
 
 KubeHero prices every pod from the node it runs on and rolls those dollars up by any dimension you care about — namespace, workload, team, label — with idle and shared cost handled explicitly. The same data is served three ways: the `CostService` Connect-RPC API (dashboard, CLI, agents), an **OpenCost-compatible HTTP API**, and a **FinOps FOCUS CSV** export.
+
+![Kubernetes cost allocation in the KubeHero dashboard, broken down by namespace with idle and shared cost](/docs/screens/allocation.webp)
+
+*The allocation view, shown with demo data.*
 
 <Callout title="Allocation is an estimate">
   Allocation is reconciled to **node prices** (list prices from the pricing engine, or your own per-node

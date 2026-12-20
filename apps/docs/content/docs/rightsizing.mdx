@@ -1,9 +1,14 @@
 ---
 title: Rightsizing
+seoTitle: "Kubernetes rightsizing: CPU and memory recommendations you can apply"
 description: Percentile recommendations from measured container usage, and a RightsizingPolicy that applies them only when a human arms it — bounded, OOM-aware and reversible.
 ---
 
 KubeHero sizes containers from what they actually use, and — unlike a report — can apply the result. Application is deliberately conservative: it happens only through a `RightsizingPolicy`, only after a human arms it, in bounded steps, and every change can be undone.
+
+![Kubernetes rightsizing recommendations with monthly savings in the KubeHero dashboard](/docs/screens/rightsizing.webp)
+
+*The rightsizing view, shown with demo data.*
 
 ## Where the numbers come from
 

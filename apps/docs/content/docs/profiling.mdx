@@ -1,5 +1,6 @@
 ---
 title: Continuous profiling
+seoTitle: "Continuous profiling for Kubernetes with eBPF (Pyroscope-compatible)"
 description: eBPF whole-node CPU profiling with no code changes, pprof scraping with Pyroscope/Alloy annotations, Pyroscope-compatible ingest, and flamegraphs priced per function.
 ---
 
@@ -10,6 +11,10 @@ KubeHero profiles in three ways and stores the results together, priced with the
 | **eBPF CPU sampling** | `ebpf` | Nothing. Every container on every node is sampled. |
 | **pprof scraping** | `pprof-scrape` | Annotate pods that expose `/debug/pprof` — the same annotations Pyroscope and Grafana Alloy use. |
 | **Pyroscope ingest** | `pyroscope` | Point a Pyroscope SDK (or Alloy's `pyroscope.write`) at KubeHero's `/ingest`. |
+
+![Continuous profiling flamegraph in the KubeHero dashboard with CPU cost per function](/docs/screens/profiles.webp)
+
+*The profiles view, shown with demo data. Each function carries its share of the workload's monthly CPU cost.*
 
 ## eBPF CPU profiling
 

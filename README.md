@@ -63,7 +63,7 @@ docker compose up --build -d            # full stack + demo fleet
 ./infra/demo/e2e-kind.sh                # real chart on kind, every signal asserted
 ```
 
-See [`LOCAL_DEV.md`](LOCAL_DEV.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md).
+See [`LOCAL_DEV.md`](LOCAL_DEV.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md). Where the project is headed: [`ROADMAP.md`](ROADMAP.md).
 
 ## Licensing
 

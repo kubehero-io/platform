@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help with an install
+    url: https://github.com/kubehero-io/platform/discussions
+    about: Ask in Discussions. Troubleshooting is at https://kubehero.io/docs/troubleshooting
+  - name: Security vulnerability
+    url: https://github.com/kubehero-io/platform/blob/main/SECURITY.md
+    about: Report privately, never in a public issue.
+  - name: Documentation
+    url: https://kubehero.io/docs
+    about: Quickstart, deployment, references and FAQ.

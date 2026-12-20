@@ -1,9 +1,14 @@
 ---
 title: Network
+seoTitle: "Kubernetes network cost with eBPF: cross-zone and egress traffic"
 description: eBPF flow accounting per workload pair, a live service map, cross-zone and internet egress priced per GB, and TCP retransmits on every edge.
 ---
 
 Cross-zone chatter and internet egress are some of the least visible lines on a cloud bill. KubeHero accounts every byte between pods, Services, nodes and the internet with eBPF, attributes it to workloads, and prices it — so a chatty dependency shows up with a dollar figure and a direction.
+
+![Kubernetes service map and network cost per workload pair in the KubeHero dashboard](/docs/screens/network.webp)
+
+*The network view, shown with demo data.*
 
 ## How flows are collected
 

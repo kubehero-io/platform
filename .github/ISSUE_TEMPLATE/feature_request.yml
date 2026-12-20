@@ -1,0 +1,27 @@
+name: Feature request
+description: Something KubeHero should do, or do differently.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: The behaviour you'd like. A sketch of the command, value or screen is welcome.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today
+      description: Workarounds or other tools you use for this.
+  - type: input
+    id: scale
+    attributes:
+      label: Your setup
+      description: Provider and rough size (clusters, nodes). It helps us weigh the request.
+      placeholder: "GKE, 4 clusters, about 300 nodes"

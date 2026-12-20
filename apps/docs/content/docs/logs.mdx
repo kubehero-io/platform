@@ -1,9 +1,14 @@
 ---
 title: Logs
+seoTitle: "Kubernetes logs with LogQL (Loki-compatible, stored in ClickHouse)"
 description: Container log collection into ClickHouse, LogQL queries, live tail, Drain patterns, log cost per team, and drop-in Loki and OTLP APIs.
 ---
 
 KubeHero stores every container's logs next to its cost, profiles and flows. The collector tails logs on each node into ClickHouse; the control plane runs **LogQL** over them, live-tails, mines patterns and prices log volume. It also speaks the **Loki push and query APIs** and **OTLP/HTTP logs**, so Promtail, Grafana Alloy, Fluent Bit, the OpenTelemetry Collector and Grafana's Loki datasource work without changes.
+
+![Kubernetes log search with LogQL in the KubeHero dashboard](/docs/screens/logs.webp)
+
+*The logs view, shown with demo data.*
 
 ## Collection
 

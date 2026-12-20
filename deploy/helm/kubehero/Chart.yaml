@@ -1,6 +1,7 @@
 apiVersion: v2
 name: kubehero
-description: KubeHero — open-source Kubernetes observability + FinOps in one install. Cost allocation, logs, continuous profiling, eBPF network cost, alerting, guarded rightsizing and read-only AI agents for AKS, GKE and EKS.
+description: Kubernetes observability and cost monitoring in one install. Cost allocation, logs, continuous profiling, eBPF network cost, alerting, guarded rightsizing and read-only AI agents for EKS, GKE and AKS.
+icon: https://kubehero.io/kubehero_logo_icon.png
 type: application
 version: 0.3.4
 appVersion: "0.3.4"
@@ -25,6 +26,34 @@ keywords:
 annotations:
   category: monitoring
   licenses: BUSL-1.1 AND Apache-2.0 AND (GPL-2.0-only OR Apache-2.0)
+  # Artifact Hub (https://artifacthub.io/docs/topics/annotations/helm/)
+  artifacthub.io/category: monitoring-logging
+  artifacthub.io/license: BUSL-1.1
+  artifacthub.io/operator: "true"
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://kubehero.io/docs
+    - name: Quickstart
+      url: https://kubehero.io/docs/quickstart
+    - name: Changelog
+      url: https://kubehero.io/changelog
+    - name: Licensing
+      url: https://github.com/kubehero-io/platform/blob/main/LICENSING.md
+    - name: Support
+      url: https://github.com/kubehero-io/platform/discussions
+  artifacthub.io/crds: |
+    - kind: BudgetPolicy
+      version: v1
+      name: budgetpolicies.kubehero.kubehero.io
+      description: A spend budget for a scope.
+    - kind: CeilingPolicy
+      version: v1
+      name: ceilingpolicies.kubehero.kubehero.io
+      description: A spend ceiling that acts only when a human arms it.
+    - kind: RightsizingPolicy
+      version: v1
+      name: rightsizingpolicies.kubehero.kubehero.io
+      description: Applies measured CPU and memory recommendations when a human arms it.
 
 # ─── Subchart dependencies ────────────────────────────────────────────────
 #
