@@ -5,6 +5,70 @@ Every release, newest first. The same notes, with more context, are at
 to `ghcr.io/kubehero-io/<image>:<version>` and the chart to
 `oci://ghcr.io/kubehero-io/charts/kubehero`, all signed with cosign.
 
+## v0.3.4 — 2026-12-19
+
+A security and honesty patch. Upgrade the dashboard: its Next.js version
+had two critical advisories. The 100-node production limit is gone from
+the licence. No API, schema or chart-values changes.
+
+### Security
+
+- **Dashboard on Next.js 16.4.6.** 16.3.6 had two unauthenticated
+  remote-code-execution advisories (image optimization and `use cache`),
+  plus an SSRF and a denial of service. The dashboard does not use
+  `use cache`; upgrade anyway.
+- **Go 1.26.12 and `golang.org/x/net` 0.65** for every service and the
+  CLI, which fixes the `net/http` and `crypto/x509` advisories
+  `govulncheck` reported as reachable. Also `klauspost/compress` 1.21.0,
+  `andybalholm/brotli` 1.3.0 and OpenTelemetry 1.48.0 in the operator.
+- `govulncheck` is clean on every module, and `pnpm audit` has no high or
+  critical findings.
+
+### Licensing
+
+- **No node limit.** The BSL 1.1 grant allowed production use up to 100
+  nodes. It now allows production use at any scale; the one thing it does
+  not allow is reselling the BSL components as a hosted or managed
+  service.
+- The advisor and the docs source are listed in `LICENSE-BSL-1.1` (their
+  file headers already said BSL), the licence files carry the full texts,
+  and the new `LICENSING.md` has the per-component table in plain
+  language.
+
+### Dashboard
+
+- **Settings shows real data.** The page was a mock-up: invented team
+  members, API keys and a node count, buttons that did nothing, and CLI
+  commands that do not exist. It now shows who is signed in, with which
+  role, whether the control plane is connected and how many clusters are
+  registered, and points to the Helm values and CLI commands that
+  configure everything else.
+- **Posture says it is a preview.** The control plane does not ingest
+  vulnerability feeds yet. With a control plane connected, the page showed
+  sample CVEs under a "live" badge; it is now labelled as sample data.
+- The onboarding tour prints the real install command. It printed
+  `--set org=…` and `--set agent.token=…`, which the chart does not have.
+
+### Control plane
+
+- **A connected store never returns sample rows.** On a fresh install the
+  audit log was padded with demo entries until the first real one, and
+  `ListVulnerabilities` always returned sample CVEs. With Postgres or
+  ClickHouse configured, `ListAuditLog`, `ListClusters` and
+  `ListVulnerabilities` now return what is there, which can be nothing.
+  Demo data is served only when no store is configured at all.
+
+### Docs
+
+- **SCIM is marked as a preview.** The `/scim/v2` endpoint keeps users in
+  memory and is not consulted for access; the docs described it as
+  provisioning. Access is decided by OIDC group claims and API keys.
+
+### Upgrade notes
+
+- Upgrade in place: `helm upgrade` to chart 0.3.4 with the values you
+  installed with.
+
 ## v0.3.3 — 2026-09-29
 
 eBPF CPU profiling on local clusters. No API, schema or chart-values
