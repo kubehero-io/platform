@@ -67,8 +67,10 @@ See [`LOCAL_DEV.md`](LOCAL_DEV.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Licensing
 
-Open source and free to self-host.
+Free to self-host in production, on any number of nodes and clusters. No node cap, no paid tier, no licence key.
 
-- Apache 2.0 — CLI, collector, cost-model, proto
-- BSL 1.1 — control plane, operator, advisor, pricing engine, dashboard (source-available, free to run yourself)
-- GPL-2.0-only OR Apache-2.0 — the eBPF programs in `services/collector/internal/ebpf/bpf/` (the kernel only lets GPL-compatible programs call the helpers they use); the Go loader and the rest of the collector are Apache 2.0. Texts: `LICENSE-APACHE-2.0`, `LICENSE-BSL-1.1`, `LICENSE-GPL-2.0`.
+- **Apache 2.0:** collector, CLI and MCP server, API definitions, cost model, Helm chart.
+- **BSL 1.1:** control plane, operator, advisor, pricing engine, dashboard. Source-available: run and modify it freely, but don't resell it as a hosted service. Each becomes Apache 2.0 on 2029-01-01.
+- **GPL-2.0-only OR Apache-2.0:** the eBPF programs in `services/collector/internal/ebpf/bpf/`, because the kernel only lets GPL-compatible programs call the helpers they use.
+
+[`LICENSING.md`](LICENSING.md) has the per-component table and the plain-language terms.
