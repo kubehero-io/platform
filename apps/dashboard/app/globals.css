@@ -202,3 +202,164 @@
     cursor: not-allowed;
   }
 }
+
+/* ─── Motion ("kx-") ─────────────────────────────────────────────────────
+   How a view arrives, not how it looks once it has. Everything here is
+   opacity and transform on the compositor, short, and off entirely under
+   prefers-reduced-motion. `backwards` fill only: no element keeps a
+   transform after it lands, so sticky headers and drawers are unaffected. */
+:root {
+  --kx-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --kx-step: 34ms;
+}
+
+@keyframes kx-rise {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes kx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kx-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes kx-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes kx-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes kx-pop {
+  0%   { opacity: 0; transform: scale(0.4); }
+  70%  { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes kx-ring {
+  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 55%, transparent); }
+  70%  { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes kx-flash {
+  from { background-color: color-mix(in oklab, var(--color-cool) 14%, transparent); }
+  to   { background-color: transparent; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A view eases in once per route. */
+  .kx-page { animation: kx-fade 220ms var(--kx-ease) backwards; }
+  .kx-page > * > .px-5 > *,
+  .kx-page > .px-5 > * { animation: kx-rise 420ms var(--kx-ease) backwards; }
+  .kx-page .px-5 > *:nth-child(2) { animation-delay: 60ms; }
+  .kx-page .px-5 > *:nth-child(3) { animation-delay: 120ms; }
+  .kx-page .px-5 > *:nth-child(4) { animation-delay: 180ms; }
+  .kx-page .px-5 > *:nth-child(n + 5) { animation-delay: 230ms; }
+
+  /* Rows, list items and tiles follow one another in. Only the first
+     dozen wait their turn; anything that arrives later (a live tail, a
+     new alert) rises at once. */
+  .kx-page tbody > tr,
+  .kx-page [data-nav-list] > li,
+  .kx-stagger > * {
+    animation: kx-rise 360ms var(--kx-ease) backwards;
+  }
+  .kx-page tbody > tr:nth-child(1), .kx-page [data-nav-list] > li:nth-child(1), .kx-stagger > *:nth-child(1) { animation-delay: calc(var(--kx-step) * 1); }
+  .kx-page tbody > tr:nth-child(2), .kx-page [data-nav-list] > li:nth-child(2), .kx-stagger > *:nth-child(2) { animation-delay: calc(var(--kx-step) * 2); }
+  .kx-page tbody > tr:nth-child(3), .kx-page [data-nav-list] > li:nth-child(3), .kx-stagger > *:nth-child(3) { animation-delay: calc(var(--kx-step) * 3); }
+  .kx-page tbody > tr:nth-child(4), .kx-page [data-nav-list] > li:nth-child(4), .kx-stagger > *:nth-child(4) { animation-delay: calc(var(--kx-step) * 4); }
+  .kx-page tbody > tr:nth-child(5), .kx-page [data-nav-list] > li:nth-child(5), .kx-stagger > *:nth-child(5) { animation-delay: calc(var(--kx-step) * 5); }
+  .kx-page tbody > tr:nth-child(6), .kx-page [data-nav-list] > li:nth-child(6), .kx-stagger > *:nth-child(6) { animation-delay: calc(var(--kx-step) * 6); }
+  .kx-page tbody > tr:nth-child(7), .kx-page [data-nav-list] > li:nth-child(7) { animation-delay: calc(var(--kx-step) * 7); }
+  .kx-page tbody > tr:nth-child(8), .kx-page [data-nav-list] > li:nth-child(8) { animation-delay: calc(var(--kx-step) * 8); }
+  .kx-page tbody > tr:nth-child(9), .kx-page [data-nav-list] > li:nth-child(9) { animation-delay: calc(var(--kx-step) * 9); }
+  .kx-page tbody > tr:nth-child(10), .kx-page [data-nav-list] > li:nth-child(10) { animation-delay: calc(var(--kx-step) * 10); }
+  .kx-page tbody > tr:nth-child(11), .kx-page [data-nav-list] > li:nth-child(11) { animation-delay: calc(var(--kx-step) * 11); }
+  .kx-page tbody > tr:nth-child(12), .kx-page [data-nav-list] > li:nth-child(12) { animation-delay: calc(var(--kx-step) * 12); }
+  /* Virtualised lists mount rows as you scroll: those must not animate. */
+  .kx-page [data-virtual] tr,
+  .kx-page [data-virtual] li { animation: none; }
+
+  /* Odometer digits. */
+  .kx-tick-strip { transition: transform 720ms var(--kx-ease); will-change: transform; }
+  .kx-ticker.is-up { animation: kx-tick-up 1100ms ease-out; }
+  .kx-ticker.is-down { animation: kx-tick-down 1100ms ease-out; }
+
+  /* Charts draw themselves. */
+  .kx-draw { stroke-dasharray: 1; animation: kx-draw 900ms var(--kx-ease) 120ms backwards; }
+  .kx-area { animation: kx-fade 700ms ease-out 500ms backwards; }
+  .kx-dot { transform-box: fill-box; transform-origin: center; animation: kx-pop 360ms var(--kx-ease) 900ms backwards; }
+  .kx-bar-x { transform-origin: left center; animation: kx-grow-x 620ms var(--kx-ease) 140ms backwards; }
+  .kx-bar-y { transform-box: fill-box; transform-origin: center bottom; animation: kx-grow-y 520ms var(--kx-ease) backwards; }
+
+  /* Live things breathe. */
+  .kx-live.is-on { animation: kx-ring 2.4s ease-out infinite; }
+  .kx-flash { animation: kx-flash 1400ms ease-out; }
+
+  /* Hover and press: quick, small, physical. */
+  .kx-page tbody > tr { transition: background-color 140ms ease; }
+  .btn-primary, .btn-secondary, .btn-destructive { transition: background 140ms ease, border-color 140ms ease, transform 90ms ease; }
+  .btn-primary:active, .btn-secondary:active, .btn-destructive:active:not(:disabled) { transform: translateY(1px) scale(0.985); }
+  .group .lucide-arrow-up-right,
+  a .lucide-arrow-up-right,
+  a .lucide-arrow-right { transition: transform 180ms var(--kx-ease), color 140ms ease; }
+  .group:hover .lucide-arrow-up-right,
+  a:hover > .lucide-arrow-up-right { transform: translate(2px, -2px); }
+  a:hover > .lucide-arrow-right { transform: translateX(3px); }
+}
+
+@keyframes kx-tick-up { 0%, 60% { color: var(--color-signal); } }
+@keyframes kx-tick-down { 0%, 60% { color: var(--color-warn); } }
+
+.kx-live { display: inline-block; flex-shrink: 0; }
+
+/* ─── Sidebar rail ───────────────────────────────────────────────────────
+   Below the desktop width the sidebar is a 56px icon rail. Icons alone
+   are hard to read, so the rail slides open over the page with every
+   label on hover or keyboard focus, and the pin button keeps it open. */
+.kx-side {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 100vh;
+  width: 56px;
+  flex-shrink: 0;
+}
+.kx-side-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: 56px;
+  overflow: hidden;
+  border-right: 1px solid var(--color-line);
+  background: var(--color-bg-sunken);
+  transition: width 240ms var(--kx-ease), box-shadow 240ms ease;
+}
+.kx-side-label {
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.kx-side-badge { position: absolute; right: 4px; top: 3px; font-size: 9px; }
+.kx-side-pin { opacity: 0; transition: opacity 160ms ease, color 120ms ease; }
+
+.kx-side:hover .kx-side-panel,
+.kx-side:has(:focus-visible) .kx-side-panel {
+  width: 220px;
+  box-shadow: 18px 0 40px -18px rgb(0 0 0 / 0.7);
+  transition-delay: 90ms;
+}
+.kx-side:hover .kx-side-label,
+.kx-side:has(:focus-visible) .kx-side-label,
+.kx-side:hover .kx-side-pin,
+.kx-side:has(:focus-visible) .kx-side-pin { opacity: 1; transition-delay: 150ms; }
+.kx-side:hover .kx-side-badge,
+.kx-side:has(:focus-visible) .kx-side-badge { position: relative; right: auto; top: auto; font-size: 10px; }
+
+/* Pinned open, or a desktop width: the sidebar takes its room in the layout. */
+.kx-side[data-pinned] { width: 220px; }
+.kx-side[data-pinned] .kx-side-panel { width: 220px; box-shadow: none; }
+.kx-side[data-pinned] .kx-side-label,
+.kx-side[data-pinned] .kx-side-pin { opacity: 1; }
+.kx-side[data-pinned] .kx-side-badge { position: relative; right: auto; top: auto; font-size: 10px; }
+@media (min-width: 1024px) {
+  .kx-side { width: 220px; }
+  .kx-side .kx-side-panel { width: 220px; box-shadow: none; }
+  .kx-side .kx-side-label { opacity: 1; }
+  .kx-side .kx-side-badge { position: relative; right: auto; top: auto; font-size: 10px; }
+  .kx-side .kx-side-pin { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kx-side-panel, .kx-side-label, .kx-side-pin { transition: none; }
+}

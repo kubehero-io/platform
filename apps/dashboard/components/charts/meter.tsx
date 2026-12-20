@@ -26,7 +26,7 @@ export function EffMeter({ value, width = 56, label }: { value: number; width?: 
         aria-valuenow={Math.round(pct * 100)}
         aria-label={label ?? "efficiency"}
       >
-        <span className="absolute inset-y-0 left-0" style={{ width: `${fill * 100}%`, background: effTone(pct) }} />
+        <span className="kx-bar-x absolute inset-y-0 left-0" style={{ width: `${fill * 100}%`, background: effTone(pct) }} />
       </span>
       <span className="w-9 text-right font-mono text-[11px] tabular-nums text-[var(--color-fg-dim)]">
         {pct > 0 ? `${(pct * 100).toFixed(0)}%` : "—"}
@@ -40,7 +40,7 @@ export function ShareBar({ fraction, color = "var(--color-fg-faint)", width = 64
   const f = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
   return (
     <span className="relative inline-block h-[5px] rounded-[1px] bg-[var(--color-line)]" style={{ width }} aria-hidden>
-      <span className="absolute inset-y-0 left-0 rounded-[1px]" style={{ width: `${Math.max(f * 100, f > 0 ? 3 : 0)}%`, background: color }} />
+      <span className="kx-bar-x absolute inset-y-0 left-0 rounded-[1px]" style={{ width: `${Math.max(f * 100, f > 0 ? 3 : 0)}%`, background: color }} />
     </span>
   );
 }

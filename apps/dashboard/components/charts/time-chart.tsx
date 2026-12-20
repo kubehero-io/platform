@@ -255,7 +255,11 @@ export function TimeChart({
                         />,
                       );
                     });
-                    return <g key={t}>{segs}</g>;
+                    return (
+                      <g key={t} className="kx-bar-y" style={{ animationDelay: `${Math.min(i, 60) * 9}ms` }}>
+                        {segs}
+                      </g>
+                    );
                   })}
                 </g>
               ) : (
@@ -263,6 +267,8 @@ export function TimeChart({
                   {visible.map((s) => (
                     <path
                       key={s.key}
+                      className="kx-draw"
+                      pathLength={1}
                       d={linePath(times, s.values, x, y)}
                       stroke={s.color}
                       strokeWidth={2}

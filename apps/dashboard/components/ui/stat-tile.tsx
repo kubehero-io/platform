@@ -8,6 +8,7 @@
 import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { NumberTicker } from "@/components/motion";
 import { Sparkline } from "@/components/sparkline";
 
 export function StatGrid({ children, cols = 4 }: { children: ReactNode; cols?: 2 | 3 | 4 | 5 | 6 }) {
@@ -18,7 +19,7 @@ export function StatGrid({ children, cols = 4 }: { children: ReactNode; cols?: 2
     5: "sm:grid-cols-3 lg:grid-cols-5",
     6: "sm:grid-cols-3 xl:grid-cols-6",
   }[cols];
-  return <div className={`grid gap-px border border-[var(--color-line)] bg-[var(--color-line)] ${grid}`}>{children}</div>;
+  return <div className={`kx-stagger grid gap-px border border-[var(--color-line)] bg-[var(--color-line)] ${grid}`}>{children}</div>;
 }
 
 export function StatTile({
@@ -53,7 +54,7 @@ export function StatTile({
         )}
       </div>
       <span className="truncate font-mono text-[22px] leading-tight tracking-tight" style={{ color: tone }} title={typeof value === "string" ? value : undefined}>
-        {value}
+        {typeof value === "string" ? <NumberTicker value={value} /> : value}
       </span>
       {series && series.length > 1 && (
         // Full-width trend under the number: tiles stay readable at 6-up.

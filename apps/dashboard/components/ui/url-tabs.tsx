@@ -5,6 +5,7 @@
 // renders only the active tab's data. Server component.
 
 import Link from "next/link";
+import { NumberTicker, SlideMark } from "@/components/motion";
 import { hrefWith } from "@/lib/url";
 
 export type TabDef = { id: string; label: string; count?: number | string; tone?: string };
@@ -39,15 +40,14 @@ export function UrlTabs({
             aria-current={on ? "page" : undefined}
             scroll={false}
             className={`relative -mb-px inline-flex items-center gap-2 whitespace-nowrap border-b px-3.5 py-2.5 font-mono text-[11px] uppercase tracking-[0.12em] transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-cool)] ${
-              on
-                ? "border-[var(--color-fg)] text-[var(--color-fg)]"
-                : "border-transparent text-[var(--color-fg-faint)] hover:text-[var(--color-fg-dim)]"
+              on ? "border-transparent text-[var(--color-fg)]" : "border-transparent text-[var(--color-fg-faint)] hover:text-[var(--color-fg-dim)]"
             }`}
           >
+            {on && <SlideMark group={`tabs:${pathname}:${param}`} className="absolute inset-x-0 -bottom-px h-px bg-[var(--color-fg)]" />}
             {t.label}
             {t.count !== undefined && (
               <span className="tabular-nums" style={{ color: t.tone ?? "var(--color-fg-faint)" }}>
-                {t.count}
+                {typeof t.count === "number" ? <NumberTicker value={String(t.count)} /> : t.count}
               </span>
             )}
           </Link>

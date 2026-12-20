@@ -70,10 +70,10 @@ export function Sparkline({
       role="img"
       aria-label={ariaLabel ?? "trend"}
     >
-      {filled && <path d={areaPath} fill={color} fillOpacity={0.08} />}
-      <path d={path} fill="none" stroke={color} strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" />
+      {filled && <path className="kx-area" d={areaPath} fill={color} fillOpacity={0.08} />}
+      <path className="kx-draw" pathLength={1} d={path} fill="none" stroke={color} strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" />
       {endDot && (
-        <circle cx={last[0]} cy={last[1]} r={2.25} fill={color} />
+        <circle className="kx-dot" cx={last[0]} cy={last[1]} r={2.25} fill={color} />
       )}
     </svg>
   );
