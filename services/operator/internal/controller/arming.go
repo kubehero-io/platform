@@ -14,6 +14,10 @@ import (
 // reconciler observes but does not act.
 const AnnotationArmed = "kubehero.kubehero.io/armed"
 
+// LabelProposal marks the short-lived RightsizingPolicy the operator
+// creates for one approved proposal; its value is the proposal id.
+const LabelProposal = "kubehero.kubehero.io/proposal"
+
 // Condition types surfaced on every KubeHero CRD.
 const (
 	ConditionReady    = "Ready"

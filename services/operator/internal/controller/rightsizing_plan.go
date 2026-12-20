@@ -164,7 +164,9 @@ type planParams struct {
 	MinReplicas     int32
 	MaxChangePerDay int32
 	AdjustLimits    bool
-	ChangesToday    func(w workload) int32
+	// ReductionsOnly drops any increase from the plan.
+	ReductionsOnly bool
+	ChangesToday   func(w workload) int32
 }
 
 // containerPlan is one container's evaluated change.
@@ -219,6 +221,9 @@ func planWorkload(
 		if cp == nil {
 			continue
 		}
+		if p.ReductionsOnly {
+			dropIncreases(cp)
+		}
 		applyContainerGuards(cp, rec, auto, p.MinConfidence)
 		wp.Containers = append(wp.Containers, cp)
 	}
@@ -241,6 +246,47 @@ func planWorkload(
 		cp.Change.Outcome = kubeherov1.ChangeOutcomePlanned
 	}
 	return wp
+}
+
+// dropIncreases removes every raise from a container plan
+// (spec.reductionsOnly). A plan left with nothing to change is blocked
+// so status says why the container was left alone.
+func dropIncreases(cp *containerPlan) {
+	var notes []string
+	for _, name := range []corev1.ResourceName{corev1.ResourceCPU, corev1.ResourceMemory} {
+		to, ok := cp.Requests[name]
+		if !ok {
+			continue
+		}
+		prev := cp.PrevRequests[name]
+		if to.Cmp(prev) <= 0 {
+			continue
+		}
+		delete(cp.Requests, name)
+		delete(cp.PrevRequests, name)
+		delete(cp.Limits, name)
+		delete(cp.PrevLimits, name)
+		if name == corev1.ResourceCPU {
+			cp.Change.CPURequest, cp.Change.CPULimit = nil, nil
+		} else {
+			cp.Change.MemoryRequest, cp.Change.MemoryLimit = nil, nil
+		}
+		notes = append(notes, fmt.Sprintf("%s increase skipped: this policy only reduces", name))
+	}
+	if len(notes) == 0 {
+		return
+	}
+	if cp.Change.Reason != "" {
+		notes = append(notes, cp.Change.Reason)
+	}
+	cp.Change.Reason = strings.Join(notes, "; ")
+	if len(cp.Requests) == 0 {
+		cp.Change.Outcome = kubeherov1.ChangeOutcomeBlocked
+	}
+	if cp.Savings < 0 {
+		cp.Savings = 0
+		cp.Change.SavingsUSDMonth = money(0)
+	}
 }
 
 func workloadBlocker(w workload, p planParams, vpaErr error) string {

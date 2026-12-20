@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS proposals;
+DROP TABLE IF EXISTS api_tokens;
+DROP INDEX IF EXISTS policies_ref_idx;
+DELETE FROM policies WHERE cluster_id IS NULL;
+ALTER TABLE policies ALTER COLUMN cluster_id SET NOT NULL;
+ALTER TABLE policies DROP COLUMN IF EXISTS armed_intent_at;
+ALTER TABLE policies DROP COLUMN IF EXISTS armed_intent_reason;
+ALTER TABLE policies DROP COLUMN IF EXISTS armed_intent_by;
+ALTER TABLE policies DROP COLUMN IF EXISTS armed_intent;
+ALTER TABLE policies DROP COLUMN IF EXISTS observed_at;
+ALTER TABLE policies DROP COLUMN IF EXISTS cluster_ref;

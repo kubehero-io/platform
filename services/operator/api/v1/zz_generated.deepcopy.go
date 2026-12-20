@@ -417,6 +417,11 @@ func (in *RightsizingPolicySpec) DeepCopyInto(out *RightsizingPolicySpec) {
 		*out = make([]string, len(*in))
 		copy(*out, *in)
 	}
+	if in.Targets != nil {
+		in, out := &in.Targets, &out.Targets
+		*out = make([]string, len(*in))
+		copy(*out, *in)
+	}
 	in.Safety.DeepCopyInto(&out.Safety)
 	if in.HumanArm != nil {
 		in, out := &in.HumanArm, &out.HumanArm

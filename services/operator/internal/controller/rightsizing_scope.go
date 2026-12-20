@@ -122,6 +122,42 @@ func excluded(exclude []string, ns, name string) bool {
 	return false
 }
 
+// targeted reports whether spec.targets admits w. An empty list admits
+// everything; entries are "Kind/name" (kind matched case-insensitively)
+// or a bare name.
+func targeted(targets []string, kind, name string) bool {
+	if len(targets) == 0 {
+		return true
+	}
+	for _, t := range targets {
+		t = strings.TrimSpace(t)
+		if k, n, ok := strings.Cut(t, "/"); ok {
+			if strings.EqualFold(k, kind) && n == name {
+				return true
+			}
+			continue
+		}
+		if t == name {
+			return true
+		}
+	}
+	return false
+}
+
+// filterTargets keeps the workloads spec.targets admits.
+func filterTargets(ws []workload, targets []string) []workload {
+	if len(targets) == 0 {
+		return ws
+	}
+	out := ws[:0:0]
+	for _, w := range ws {
+		if targeted(targets, w.Kind, w.Name) {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 // listWorkloads returns the Deployments and StatefulSets of ns that the
 // policy may consider, minus exclusions and opted-out workloads.
 func listWorkloads(ctx context.Context, r client.Reader, ns string, exclude []string) ([]workload, error) {

@@ -6,6 +6,7 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -242,6 +243,20 @@ func resolveSpec(rp *kubeherov1.RightsizingPolicy) (resolvedSpec, error) {
 		}
 		out.MaxChangePerDay = *s.Safety.MaxChangePerDay
 	}
+	for _, t := range s.Targets {
+		if strings.TrimSpace(t) == "" || strings.Count(t, "/") > 1 {
+			return out, fmt.Errorf("spec.targets entry %q must be \"Kind/name\" or a workload name", t)
+		}
+	}
+	// A proposal's policy changes exactly one workload and only ever
+	// downwards. If either field is missing the policy is refused
+	// outright. That is what happens when the installed CRD predates
+	// these fields: the API server drops them, and without this check
+	// the policy would cover the whole namespace.
+	if rp.Labels[LabelProposal] != "" && (len(s.Targets) != 1 || !s.ReductionsOnly) {
+		return out, errors.New("a proposal policy must set exactly one spec.targets entry and spec.reductionsOnly; " +
+			"if they are missing the installed RightsizingPolicy CRD is out of date (kubectl apply the chart's crds/)")
+	}
 	if s.Scope.NamespaceSelector != nil {
 		if _, err := metav1.LabelSelectorAsSelector(s.Scope.NamespaceSelector); err != nil {
 			return out, fmt.Errorf("invalid scope.namespaceSelector: %w", err)
@@ -287,6 +302,7 @@ func (r *RightsizingPolicyReconciler) evaluate(
 		if err != nil {
 			return nil, err
 		}
+		ws = filterTargets(ws, rp.Spec.Targets)
 		if ev.Workloads+len(ws) > maxWorkloadsPerPolicy {
 			ws = ws[:maxWorkloadsPerPolicy-ev.Workloads]
 			ev.Truncated = true
@@ -385,6 +401,7 @@ func (r *RightsizingPolicyReconciler) evaluate(
 		MinReplicas:     spec.MinReplicas,
 		MaxChangePerDay: spec.MaxChangePerDay,
 		AdjustLimits:    rp.Spec.AdjustLimits,
+		ReductionsOnly:  rp.Spec.ReductionsOnly,
 		ChangesToday:    func(w workload) int32 { return changesToday(w.Annotations, now) },
 	}
 	vpas := &vpaLookup{reader: reader}

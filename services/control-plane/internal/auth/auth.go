@@ -58,9 +58,13 @@ const (
 	RoleAnonymous Role = "anonymous"
 	RoleViewer    Role = "viewer"
 	RoleMember    Role = "member"
-	RoleAuditor   Role = "auditor"
-	RoleAdmin     Role = "admin"
-	RoleOwner     Role = "owner"
+	// RoleAgent is for AI agents: it reads what a viewer reads and may
+	// file proposals. It never satisfies member, so it cannot ingest,
+	// approve, arm or manage anything.
+	RoleAgent   Role = "agent"
+	RoleAuditor Role = "auditor"
+	RoleAdmin   Role = "admin"
+	RoleOwner   Role = "owner"
 )
 
 // principalKey is the context key under which we stash the resolved
@@ -72,10 +76,33 @@ type Principal struct {
 	Role   Role     // resolved role after group mapping
 	Email  string   // OIDC only
 	Groups []string // raw groups claim from the IdP (e.g. ["kubehero-admins", "ml-team"])
+	// Name is the managed token's name (e.g. "finops-bot"); empty for
+	// API keys from the environment and for OIDC users.
+	Name string
+	// Scopes narrow a managed token. Zero value = unrestricted.
+	Scopes Scopes
 	// ClusterID is set when the caller authenticated with a per-cluster
 	// enrollment token (collector / operator of that cluster). Ingest
 	// handlers attribute rows to it when the request names no cluster.
 	ClusterID string
+}
+
+// Scopes restrict where a managed token may file proposals. An empty
+// list places no restriction on that dimension.
+type Scopes struct {
+	Clusters   []string
+	Namespaces []string // globs: "staging-*"
+	Kinds      []string // proposal kinds
+}
+
+// TokenPrefix marks managed tokens so the interceptor only consults
+// the token store for strings that can be one.
+const TokenPrefix = "kh_"
+
+// TokenVerifier resolves managed API tokens (hashed in Postgres).
+// ok=false means "not a live token": unknown, expired or revoked.
+type TokenVerifier interface {
+	VerifyToken(ctx context.Context, token string) (p Principal, ok bool, err error)
 }
 
 // ClusterTokenVerifier checks per-cluster enrollment tokens minted by
@@ -136,6 +163,8 @@ type Config struct {
 	// presenting one get RoleMember scoped to that cluster. nil =
 	// disabled (static API keys / OIDC only).
 	ClusterTokens ClusterTokenVerifier
+	// Tokens verifies managed API tokens; nil disables them.
+	Tokens TokenVerifier
 	// AllowAnonymous: when both APIKeys and OIDCIssuer are empty,
 	// requests succeed with role=anonymous. Set false in production
 	// to fail-closed.
@@ -253,6 +282,20 @@ func NewInterceptor(cfg Config) connect.UnaryInterceptorFunc {
 				return next(context.WithValue(ctx, principalKey{}, p), req)
 			}
 
+			// Managed tokens (created with `kubehero tokens create`).
+			// The store caches verdicts briefly, so a revoked token
+			// stops working within seconds.
+			if cfg.Tokens != nil && strings.HasPrefix(token, TokenPrefix) {
+				p, ok, err := cfg.Tokens.VerifyToken(ctx, token)
+				if err != nil {
+					return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("verify token: %w", err))
+				}
+				if !ok {
+					return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("invalid, expired or revoked token"))
+				}
+				return next(context.WithValue(ctx, principalKey{}, p), req)
+			}
+
 			// Per-cluster enrollment tokens (collectors + operators of
 			// registered clusters). Cached briefly — every node ingests
 			// every few seconds — including negative results so a bad
@@ -309,6 +352,19 @@ func Require(ctx context.Context, min Role) error {
 	return nil
 }
 
+// CanPropose reports whether the caller may file proposals: agents and
+// anyone who can already mutate (member, admin, owner). Viewers and
+// auditors cannot.
+func CanPropose(ctx context.Context) error {
+	switch got := PrincipalFromContext(ctx).Role; got {
+	case RoleAgent, RoleMember, RoleAdmin, RoleOwner:
+		return nil
+	default:
+		return connect.NewError(connect.CodePermissionDenied,
+			fmt.Errorf("filing proposals requires the agent, member or admin role, caller is %q", got))
+	}
+}
+
 func atLeast(got, want Role) bool {
 	// Auditor lives at a parallel rank: it satisfies viewer but not
 	// member (read-only widely; never mutates). When `want` is
@@ -319,6 +375,7 @@ func atLeast(got, want Role) bool {
 		RoleAnonymous: 0,
 		RoleViewer:    1,
 		RoleAuditor:   1, // matches viewer for read endpoints
+		RoleAgent:     1, // reads like a viewer; never satisfies member
 		RoleMember:    2,
 		RoleAdmin:     3,
 		RoleOwner:     4,
@@ -367,6 +424,8 @@ func splitKey(e string) (string, Role) {
 			return token, RoleMember
 		case "viewer":
 			return token, RoleViewer
+		case "agent":
+			return token, RoleAgent
 		}
 		// Unknown suffix — treat the whole string as a token + member.
 	}

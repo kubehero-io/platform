@@ -43,6 +43,18 @@ type RightsizingPolicySpec struct {
 	// +optional
 	Exclude []string `json:"exclude,omitempty"`
 
+	// Targets narrows the policy to named workloads inside the selected
+	// namespaces. Each entry is "Kind/name" (Deployment/cart) or a bare
+	// name. Empty means every workload in scope.
+	// +kubebuilder:validation:MaxItems=64
+	// +optional
+	Targets []string `json:"targets,omitempty"`
+
+	// ReductionsOnly makes apply mode lower requests and never raise
+	// them: a container that needs more is reported and left alone.
+	// +optional
+	ReductionsOnly bool `json:"reductionsOnly,omitempty"`
+
 	// Safety caps change frequency to avoid thrash.
 	// +optional
 	Safety SafetyOptions `json:"safety,omitempty"`

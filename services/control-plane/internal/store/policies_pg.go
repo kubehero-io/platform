@@ -25,7 +25,7 @@ func (s *PoliciesPG) Upsert(ctx context.Context, p *Policy) error {
 
 func (s *PoliciesPG) Get(ctx context.Context, id string) (*Policy, error) {
 	const q = `
-	  SELECT id::text, cluster_id::text, kind, namespace, name, spec,
+	  SELECT id::text, COALESCE(cluster_id::text, cluster_ref), kind, namespace, name, spec,
 	         armed, armed_by::text, armed_at, generation, last_eval,
 	         COALESCE(last_eval_result,''), updated_at
 	  FROM policies WHERE id = $1`
@@ -47,7 +47,7 @@ func (s *PoliciesPG) Get(ctx context.Context, id string) (*Policy, error) {
 
 func (s *PoliciesPG) List(ctx context.Context, clusterID string) ([]*Policy, error) {
 	const q = `
-	  SELECT id::text, cluster_id::text, kind, namespace, name, spec,
+	  SELECT id::text, COALESCE(cluster_id::text, cluster_ref), kind, namespace, name, spec,
 	         armed, armed_by::text, armed_at, generation, last_eval,
 	         COALESCE(last_eval_result,''), updated_at
 	  FROM policies WHERE cluster_id = $1 ORDER BY updated_at DESC`
@@ -85,55 +85,139 @@ func (s *PoliciesPG) Disarm(ctx context.Context, id string) error {
 	return err
 }
 
-// SetArmedByName flips the kill-switch on a policy addressed by
-// (cluster, name) rather than the surrogate id Arm/Disarm use.
-// clusterID may be a UUID or a cluster slug — slugs are resolved
-// against the clusters table, mirroring AuditPG's tolerance. armed_by
-// is a UUID FK to users(id), so the actor is only stamped there when
-// it is UUID-shaped; CLI / API-key actors are recorded in the audit
-// log instead.
+// clusterMatch matches a policy row against a cluster addressed by
+// UUID, slug, or the reference its operator reports ($1).
+const clusterMatch = `(p.cluster_ref = $1 OR p.cluster_id::text = $1
+	OR p.cluster_ref IN (SELECT slug FROM clusters WHERE id::text = $1)
+	OR p.cluster_ref IN (SELECT id::text FROM clusters WHERE slug = $1)
+	OR p.cluster_id IN (SELECT id FROM clusters WHERE slug = $1))`
+
+// SetArmedByName records an arm/disarm REQUEST for the policy addressed
+// by (cluster, name). The control plane cannot touch the cluster: the
+// operator picks the request up on its next sync, sets or removes the
+// arming annotation, and reports the observed state back, which clears
+// the request. Until then the returned row (and ListAll) show the
+// requested state. The actor is recorded with the request and in the
+// audit log.
 func (s *PoliciesPG) SetArmedByName(ctx context.Context, clusterID, name string, armed bool, actor string) (*Policy, error) {
-	if !looksLikeUUID(clusterID) {
-		var resolved string
-		if err := s.DB.QueryRowContext(ctx,
-			`SELECT id::text FROM clusters WHERE slug = $1 LIMIT 1`, clusterID).Scan(&resolved); err != nil {
-			if err == sql.ErrNoRows {
-				return nil, fmt.Errorf("cluster %q: %w", clusterID, ErrNotFound)
-			}
-			return nil, err
-		}
-		clusterID = resolved
-	}
-
-	var armedBy sql.NullString
-	if armed && looksLikeUUID(actor) {
-		armedBy = sql.NullString{String: actor, Valid: true}
-	}
-	var armedAt sql.NullTime
-	if armed {
-		armedAt = sql.NullTime{Time: time.Now().UTC(), Valid: true}
-	}
-
 	const q = `
-	  UPDATE policies SET armed = $3, armed_by = $4, armed_at = $5
-	  WHERE cluster_id = $1 AND name = $2
-	  RETURNING id::text, cluster_id::text, kind, namespace, name, spec,
-	            armed, armed_by::text, armed_at, generation, last_eval,
-	            COALESCE(last_eval_result,''), updated_at`
+	  UPDATE policies p SET armed_intent = $3, armed_intent_by = $4, armed_intent_at = $5
+	  WHERE p.name = $2 AND ` + clusterMatch + `
+	  RETURNING p.id::text, COALESCE(p.cluster_id::text, p.cluster_ref), p.kind, p.namespace, p.name, p.spec,
+	            COALESCE(p.armed_intent, p.armed), p.armed_at, p.generation, p.last_eval,
+	            COALESCE(p.last_eval_result,''), p.updated_at`
+	now := time.Now().UTC()
 	p := &Policy{}
-	var by sql.NullString
-	err := s.DB.QueryRowContext(ctx, q, clusterID, name, armed, armedBy, armedAt).Scan(
+	var armedAt, lastEval sql.NullTime
+	err := s.DB.QueryRowContext(ctx, q, clusterID, name, armed, actor, now).Scan(
 		&p.ID, &p.ClusterID, &p.Kind, &p.Namespace, &p.Name, &p.SpecJSON,
-		&p.Armed, &by, &p.ArmedAt, &p.Generation, &p.LastEval,
-		&p.LastEvalResult, &p.UpdatedAt,
+		&p.Armed, &armedAt, &p.Generation, &lastEval, &p.LastEvalResult, &p.UpdatedAt,
 	)
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("policy %q in cluster %s: %w", name, clusterID, ErrNotFound)
+		return nil, fmt.Errorf("policy %q in cluster %s (policies appear here once that cluster's operator has reported them): %w",
+			name, clusterID, ErrNotFound)
 	}
-	if by.Valid {
-		p.ArmedByUserID = &by.String
+	if err != nil {
+		return nil, err
 	}
-	return p, err
+	if armed {
+		p.ArmedAt = &now
+	}
+	if lastEval.Valid {
+		p.LastEval = &lastEval.Time
+	}
+	return p, nil
+}
+
+// ObservedPolicy is one policy as a cluster's operator sees it.
+type ObservedPolicy struct {
+	Kind       string
+	Namespace  string
+	Name       string
+	SpecJSON   []byte
+	Generation int64
+	Armed      bool
+}
+
+// ArmIntent is a pending arm/disarm request for the operator to apply.
+type ArmIntent struct {
+	Kind      string
+	Namespace string
+	Name      string
+	Armed     bool
+	By        string
+	Reason    string
+}
+
+// PolicySyncer is the operator-facing half of the policy mirror.
+type PolicySyncer interface {
+	SyncObserved(ctx context.Context, clusterRef string, observed []ObservedPolicy, now time.Time) ([]ArmIntent, error)
+}
+
+var _ PolicySyncer = (*PoliciesPG)(nil)
+
+// maxObserved bounds one sync.
+const maxObserved = 2000
+
+// SyncObserved replaces the mirror for clusterRef with what its
+// operator reports and returns the arm/disarm requests still pending.
+// A request is cleared once the observed state matches it.
+func (s *PoliciesPG) SyncObserved(ctx context.Context, clusterRef string, observed []ObservedPolicy, now time.Time) ([]ArmIntent, error) {
+	if clusterRef == "" {
+		return nil, fmt.Errorf("cluster reference is required")
+	}
+	if len(observed) > maxObserved {
+		observed = observed[:maxObserved]
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	const up = `
+	  INSERT INTO policies (cluster_ref, kind, namespace, name, spec, generation, armed, armed_at, observed_at)
+	  VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 THEN $8::timestamptz END, $8)
+	  ON CONFLICT (cluster_ref, kind, namespace, name) WHERE cluster_ref <> '' DO UPDATE SET
+	    spec         = EXCLUDED.spec,
+	    generation   = EXCLUDED.generation,
+	    armed_at     = CASE WHEN EXCLUDED.armed AND NOT policies.armed THEN EXCLUDED.observed_at
+	                        WHEN NOT EXCLUDED.armed THEN NULL ELSE policies.armed_at END,
+	    armed        = EXCLUDED.armed,
+	    observed_at  = EXCLUDED.observed_at,
+	    armed_intent = CASE WHEN policies.armed_intent = EXCLUDED.armed THEN NULL ELSE policies.armed_intent END`
+	for _, o := range observed {
+		spec := o.SpecJSON
+		if len(spec) == 0 {
+			spec = []byte("{}")
+		}
+		if _, err := tx.ExecContext(ctx, up, clusterRef, o.Kind, o.Namespace, o.Name, spec, o.Generation, o.Armed, now); err != nil {
+			return nil, fmt.Errorf("mirror policy %s/%s: %w", o.Kind, o.Name, err)
+		}
+	}
+	// Policies the operator no longer reports are gone from the cluster.
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM policies WHERE cluster_ref = $1 AND (observed_at IS NULL OR observed_at < $2)`, clusterRef, now); err != nil {
+		return nil, err
+	}
+	rows, err := tx.QueryContext(ctx, `
+	  SELECT kind, namespace, name, armed_intent, armed_intent_by, armed_intent_reason
+	  FROM policies WHERE cluster_ref = $1 AND armed_intent IS NOT NULL`, clusterRef)
+	if err != nil {
+		return nil, err
+	}
+	var out []ArmIntent
+	for rows.Next() {
+		var a ArmIntent
+		if err := rows.Scan(&a.Kind, &a.Namespace, &a.Name, &a.Armed, &a.By, &a.Reason); err != nil {
+			rows.Close() //nolint:errcheck
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	return out, tx.Commit()
 }
 
 func (s *PoliciesPG) RecordEval(ctx context.Context, id, result string) error {

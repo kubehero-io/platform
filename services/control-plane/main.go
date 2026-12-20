@@ -30,6 +30,7 @@ import (
 	"github.com/kubehero-io/platform/services/control-plane/internal/rpc"
 	"github.com/kubehero-io/platform/services/control-plane/internal/scim"
 	"github.com/kubehero-io/platform/services/control-plane/internal/store"
+	"github.com/kubehero-io/platform/services/control-plane/internal/tokens"
 )
 
 func main() {
@@ -237,6 +238,16 @@ func serve(parent context.Context, addr string) error {
 		// cluster's collector + operator (hash compared, never stored).
 		authCfg.ClusterTokens = &store.ClustersPG{DB: pg}
 	}
+	// Managed API tokens (kubehero tokens create): hashed in Postgres,
+	// with a role, an expiry and, for agents, scopes.
+	tokenSvc := &tokens.Service{}
+	if pg != nil {
+		tokenStore := &tokens.PGStore{DB: pg}
+		verifier := &tokens.Verifier{Store: tokenStore}
+		authCfg.Tokens = verifier
+		tokenSvc.Store, tokenSvc.Verifier = tokenStore, verifier
+		tokenSvc.Audit = auditRecorder{rpcOpts.Audit}
+	}
 	if authCfg.OIDCIssuer != "" {
 		// Lazy-fetched JWKS cache — first verified token triggers the
 		// initial /.well-known/openid-configuration + jwks_uri pull.
@@ -247,6 +258,7 @@ func serve(parent context.Context, addr string) error {
 	interceptors := connect.WithInterceptors(auth.NewInterceptor(authCfg))
 	path, handler := kuberov1connect.NewControlPlaneServiceHandler(rpc.New(rpcOpts), interceptors)
 	mux.Handle(path, handler)
+	mux.Handle(kuberov1connect.NewTokenServiceHandler(tokenSvc, interceptors))
 
 	// Signal engines: logs / profiles / flows / usage / events ingest +
 	// LogQL, then cost allocation, profiling, network and alerting.
@@ -260,6 +272,8 @@ func serve(parent context.Context, addr string) error {
 		Handler:              []connect.HandlerOption{interceptors},
 		DemoFixturesDisabled: fixturesOff,
 		Alerts:               router,
+		Audit:                rpcOpts.Audit,
+		AuthRequired:         !authCfg.AllowAnonymous,
 	}
 	logEngine := wireTelemetry(ctx, mux, deps)
 	wireQuery(ctx, mux, deps, logEngine)

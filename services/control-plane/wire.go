@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/kubehero-io/platform/services/control-plane/internal/alerter"
+	"github.com/kubehero-io/platform/services/control-plane/internal/store"
 )
 
 // wireDeps is everything the signal engines need from serve(). Both
@@ -25,4 +26,9 @@ type wireDeps struct {
 	// Alerts routes notifications by channel URL scheme; nil when no
 	// channel is configured.
 	Alerts *alerter.Router
+	// Audit records proposal and token changes; nil without Postgres.
+	Audit store.AuditStore
+	// AuthRequired is false when callers without credentials are
+	// accepted (dev mode).
+	AuthRequired bool
 }

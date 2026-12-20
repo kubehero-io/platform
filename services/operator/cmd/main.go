@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"flag"
 	"os"
+	"strings"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -22,6 +23,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	kubeherov1 "github.com/kubehero-io/platform/services/operator/api/v1"
+	"github.com/kubehero-io/platform/services/operator/internal/actions"
 	"github.com/kubehero-io/platform/services/operator/internal/controller"
 	"github.com/kubehero-io/platform/services/operator/internal/escalator"
 	// +kubebuilder:scaffold:imports
@@ -70,6 +72,23 @@ var (
 	scheme   = runtime.NewScheme()
 	setupLog = ctrl.Log.WithName("setup")
 )
+
+// version is stamped at build time (-ldflags "-X main.version=...").
+var version = "dev"
+
+// operatorNamespace is where the operator runs: POD_NAMESPACE, else the
+// service account's namespace file, else the chart's default.
+func operatorNamespace() string {
+	if v := strings.TrimSpace(os.Getenv("POD_NAMESPACE")); v != "" {
+		return v
+	}
+	if b, err := os.ReadFile("/var/run/secrets/kubernetes.io/serviceaccount/namespace"); err == nil {
+		if v := strings.TrimSpace(string(b)); v != "" {
+			return v
+		}
+	}
+	return "kubehero-system"
+}
 
 func getenv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
@@ -303,6 +322,24 @@ func main() {
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "RightsizingPolicy")
 		os.Exit(1)
+	}
+
+	// Action channel: the operator calls the control plane (never the
+	// other way round) to report its policies, pick up arm requests made
+	// in the dashboard or CLI, and apply approved proposals through an
+	// ordinary, guarded RightsizingPolicy.
+	if cpURL != "" {
+		if err := mgr.Add(&actions.Syncer{
+			Client:    mgr.GetClient(),
+			API:       actions.NewClient(cpURL, cpToken),
+			ClusterID: os.Getenv("CLUSTER_ID"),
+			Namespace: operatorNamespace(),
+			Protected: actions.ParseProtected(os.Getenv("KUBEHERO_PROTECTED_NAMESPACES")),
+			Version:   version,
+		}); err != nil {
+			setupLog.Error(err, "Failed to add the action channel")
+			os.Exit(1)
+		}
 	}
 
 	// Trivy VulnerabilityReport ingest — opt in via TRIVY_INGEST=true so

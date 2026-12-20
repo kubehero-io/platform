@@ -98,9 +98,12 @@ func wireQuery(ctx context.Context, mux *http.ServeMux, d wireDeps, logs signals
 	}
 	engine := &alerts.Engine{Store: alertStore, Sources: src, Notifier: router, Leader: leader, Log: log,
 		DashboardURL: dashboardURL(log)}
-	mux.Handle(kuberov1connect.NewAlertsServiceHandler(&alerts.Service{Store: alertStore, Sources: src, Engine: engine,
-		Channels: router, Demo: d.CH == nil && !d.DemoFixturesDisabled}, d.Handler...))
+	alertSvc := &alerts.Service{Store: alertStore, Sources: src, Engine: engine,
+		Channels: router, Demo: d.CH == nil && !d.DemoFixturesDisabled}
+	mux.Handle(kuberov1connect.NewAlertsServiceHandler(alertSvc, d.Handler...))
 	go engine.Run(ctx)
+
+	wireAgents(mux, d, costSvc, alertSvc, names)
 
 	// ─── HTTP faces (same authentication as the Connect handlers) ────
 	viewer := httpauth.Middleware(auth.RoleViewer, d.Handler...)

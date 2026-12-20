@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package kubehero.v1;
+
+option go_package = "github.com/kubehero-io/platform/packages/proto/gen/go/kubehero/v1;kuberov1";
+
+// Agent actions: agents (and people) file PROPOSALS for one bounded
+// change each; an admin approves or rejects; the operator, never the
+// agent, makes the change. Agents hold no cluster credentials.
+//
+// ProposalService is off unless the control plane runs with
+// KUBEHERO_AGENT_ACTIONS=true; every RPC then returns FailedPrecondition.
+service ProposalService {
+  // CreateProposal files a proposal. Needs the agent, member, admin or
+  // owner role. An open proposal for the same (cluster, kind, target)
+  // is returned instead of creating a second one.
+  rpc CreateProposal(CreateProposalRequest) returns (CreateProposalResponse) {}
+  rpc GetProposal(GetProposalRequest) returns (GetProposalResponse) {}
+  rpc ListProposals(ListProposalsRequest) returns (ListProposalsResponse) {}
+  // WithdrawProposal: the proposal's author, or an admin, before it is
+  // applied.
+  rpc WithdrawProposal(WithdrawProposalRequest) returns (WithdrawProposalResponse) {}
+  // ApproveProposal and RejectProposal need admin. An agent token is
+  // always refused.
+  rpc ApproveProposal(ApproveProposalRequest) returns (ApproveProposalResponse) {}
+  rpc RejectProposal(RejectProposalRequest) returns (RejectProposalResponse) {}
+}
+
+// TokenService manages API tokens stored (hashed) in Postgres. Admin
+// only. The secret is returned once, by CreateToken.
+service TokenService {
+  rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse) {}
+  rpc ListTokens(ListTokensRequest) returns (ListTokensResponse) {}
+  rpc RevokeToken(RevokeTokenRequest) returns (RevokeTokenResponse) {}
+}
+
+// ActionService is the operator's channel to the control plane. The
+// operator pulls: it reports the policies it sees and receives the
+// approved actions and arming changes for its cluster.
+service ActionService {
+  rpc SyncCluster(SyncClusterRequest) returns (SyncClusterResponse) {}
+  rpc ReportAction(ReportActionRequest) returns (ReportActionResponse) {}
+}
+
+// ─── Proposals ────────────────────────────────────────────────────────────
+
+message ProposalEvidence {
+  // "recommendation" | "alert" | "logql" | "anomaly" | "note"
+  string type = 1;
+  // An id or query the reviewer can open, e.g. a recommendation id.
+  string ref = 2;
+  string note = 3;
+}
+
+// One container's resource change, as KubeHero measured it. Filled by
+// the control plane, never by the caller.
+message ProposalChange {
+  string container = 1;
+  double cpu_request_from_cores = 2;
+  double cpu_request_to_cores = 3;
+  uint64 mem_request_from_bytes = 4;
+  uint64 mem_request_to_bytes = 5;
+  double savings_usd_month = 6;
+  string confidence = 7;
+  string direction = 8;
+}
+
+message Proposal {
+  string id = 1;
+  string cluster_id = 2;
+  // "rightsizing.apply" | "alert_rule.upsert" | "silence.create"
+  string kind = 3;
+  // rightsizing.apply: "<namespace>/<Kind>/<name>". alert_rule.upsert:
+  // the rule name. silence.create: the alert name.
+  string target = 4;
+  // Kind-specific parameters as JSON, validated by the control plane.
+  string params_json = 5;
+  string rationale = 6;
+  repeated ProposalEvidence evidence = 7;
+  double expected_monthly_usd = 8;
+  string risk = 9;  // low | medium | high
+  // proposed | approved | applying | applied | failed | rejected |
+  // withdrawn | expired
+  string state = 10;
+  string created_by = 11;
+  string created_by_role = 12;
+  string created_at = 13;  // RFC 3339
+  string expires_at = 14;
+  string decided_by = 15;
+  string decided_via = 16;  // "human"
+  string decided_at = 17;
+  string decision_reason = 18;
+  string applied_at = 19;
+  string result = 20;  // outcome or refusal reason, plain text
+  repeated string change_ids = 21;  // feed to `kubehero undo`
+  repeated ProposalChange changes = 22;
+  string summary = 23;  // one line: what would change
+}
+
+message CreateProposalRequest {
+  string cluster_id = 1;
+  string kind = 2;
+  string target = 3;
+  string params_json = 4;
+  string rationale = 5;
+  repeated ProposalEvidence evidence = 6;
+}
+
+message CreateProposalResponse {
+  Proposal proposal = 1;
+  // True when an open proposal for the same change already existed and
+  // was returned instead.
+  bool existing = 2;
+}
+
+message GetProposalRequest {
+  string id = 1;
+}
+
+message GetProposalResponse {
+  Proposal proposal = 1;
+}
+
+message ListProposalsRequest {
+  string cluster_id = 1;
+  string state = 2;       // optional; "open" = proposed + approved + applying
+  string kind = 3;
+  string created_by = 4;  // optional; "me" = the caller
+  int32 limit = 5;        // default 100, max 500
+}
+
+message ListProposalsResponse {
+  repeated Proposal proposals = 1;
+  // False when the feature is switched off on this control plane.
+  bool enabled = 2;
+}
+
+message WithdrawProposalRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message WithdrawProposalResponse {
+  Proposal proposal = 1;
+}
+
+message ApproveProposalRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message ApproveProposalResponse {
+  Proposal proposal = 1;
+}
+
+message RejectProposalRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message RejectProposalResponse {
+  Proposal proposal = 1;
+}
+
+// ─── Tokens ───────────────────────────────────────────────────────────────
+
+message ApiToken {
+  string id = 1;
+  string name = 2;
+  string role = 3;  // agent | viewer | member | auditor | admin
+  string created_by = 4;
+  string created_at = 5;
+  string expires_at = 6;
+  string revoked_at = 7;
+  string last_used_at = 8;
+  // Scopes narrow an agent token. Empty = no restriction.
+  repeated string clusters = 9;
+  repeated string namespaces = 10;  // globs, e.g. "staging-*"
+  repeated string kinds = 11;       // proposal kinds
+}
+
+message CreateTokenRequest {
+  string name = 1;
+  string role = 2;
+  // Lifetime, e.g. "720h" or "30d". Required for agent tokens (max 90d).
+  string expires_in = 3;
+  repeated string clusters = 4;
+  repeated string namespaces = 5;
+  repeated string kinds = 6;
+}
+
+message CreateTokenResponse {
+  ApiToken token = 1;
+  // The bearer token. Shown once; only its hash is stored.
+  string secret = 2;
+}
+
+message ListTokensRequest {}
+
+message ListTokensResponse {
+  repeated ApiToken tokens = 1;
+}
+
+message RevokeTokenRequest {
+  string id = 1;  // id or name
+}
+
+message RevokeTokenResponse {
+  ApiToken token = 1;
+}
+
+// ─── Operator channel ─────────────────────────────────────────────────────
+
+message ObservedPolicy {
+  string kind = 1;  // BudgetPolicy | CeilingPolicy | RightsizingPolicy
+  string namespace = 2;
+  string name = 3;
+  string spec_json = 4;
+  int64 generation = 5;
+  bool armed = 6;
+}
+
+message ArmIntent {
+  string kind = 1;
+  string namespace = 2;
+  string name = 3;
+  bool armed = 4;
+  string actor = 5;
+  string reason = 6;
+}
+
+message ClusterAction {
+  string proposal_id = 1;
+  string kind = 2;  // "rightsizing.apply"
+  string namespace = 3;
+  string workload_kind = 4;  // Deployment | StatefulSet
+  string workload = 5;
+  string approved_by = 6;
+  string approved_via = 7;
+  string state = 8;  // approved | applying
+}
+
+message SyncClusterRequest {
+  string cluster_id = 1;
+  repeated ObservedPolicy policies = 2;
+  string operator_version = 3;
+}
+
+message SyncClusterResponse {
+  repeated ClusterAction actions = 1;
+  repeated ArmIntent arm_intents = 2;
+  int32 poll_seconds = 3;
+}
+
+message ReportActionRequest {
+  string cluster_id = 1;
+  string proposal_id = 2;
+  string state = 3;  // applying | applied | failed
+  string message = 4;
+  repeated string change_ids = 5;
+}
+
+message ReportActionResponse {}
