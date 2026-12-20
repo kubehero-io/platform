@@ -1,0 +1,64 @@
+---
+title: What's new
+seoTitle: "What's new in KubeHero 0.3: releases, fixes and upgrade notes"
+description: What changed in each KubeHero 0.3 release, who should upgrade, and how. The short version of the changelog.
+---
+
+The current release is **0.3.4** (19 December 2026). Every 0.3.x release upgrades in place, with no API, schema or chart-values changes:
+
+```bash
+helm upgrade kubehero oci://ghcr.io/kubehero-io/charts/kubehero \
+  -n kubehero-system --reuse-values
+```
+
+The full record is in the [changelog](/changelog), which also has an [Atom feed](/changelog/feed.xml). What is planned next is on the [roadmap](/docs/roadmap).
+
+## 0.3.4: no node limit, and nothing on screen that isn't real
+
+*19 December 2026. Upgrade if you run the dashboard: its Next.js version had two critical advisories.*
+
+- **Security.** The dashboard moves to Next.js 16.4.6, and every service and the CLI are built with Go 1.26.12. This clears the remote-code-execution advisories in the dashboard's framework and the `net/http` issues `govulncheck` reported as reachable.
+- **No node limit.** The BSL 1.1 grant used to stop at 100 nodes in production. It now allows production use at any scale. The one thing it does not allow is reselling the BSL components as a hosted or managed service. See [how it is licensed](/docs/faq#how-is-it-licensed).
+- **Settings shows real data.** The page shows who is signed in, with which role, whether the control plane is connected and how many clusters are registered, and links to the Helm values and CLI commands that configure the rest.
+- **A connected store never returns sample rows.** A fresh install shows an empty audit log until the first real entry. The posture page is labelled a preview until vulnerability ingest exists.
+- **SCIM is marked as a preview.** Access is decided by OIDC group claims and API keys. See [Identity](/docs/integrations/identity).
+
+## 0.3.3: eBPF profiles on a laptop cluster
+
+*29 September 2026.*
+
+- **CPU profiling on kind, k3d and Docker Desktop.** On these, every Kubernetes node is a container sharing one kernel, and the profiler used to switch itself off. It now profiles each node's own pods. See [Profiling](/docs/profiling).
+
+## 0.3.2: the advisor checks who is asking
+
+*29 September 2026. Upgrade if you run the advisor without network policies, which is the default.*
+
+- **The advisor authenticates its callers** ([GHSA-w8qv-6r23-wjjc](https://github.com/kubehero-io/platform/security/advisories/GHSA-w8qv-6r23-wjjc)). Before this release any pod that could reach the advisor could read briefings and investigations. Every advisor call now needs a KubeHero token.
+- **`kubehero mcp --http` refuses cross-origin browser requests**, so a web page cannot drive a local MCP server that holds your token.
+- **End-to-end tests cover every product path** on each change, including an in-place upgrade from the previous release with live data.
+
+## 0.3.1: the dashboard fits a phone
+
+*28 September 2026.*
+
+- Six dashboard pages no longer scroll sideways on narrow screens.
+
+## 0.3.0: every signal, every dollar, one agent
+
+*28 September 2026.*
+
+The release that turned KubeHero from a cost tool into one install for five signals:
+
+- [Cost allocation](/docs/allocation) with an OpenCost-compatible API, idle and shared cost, and FOCUS export.
+- [Logs](/docs/logs) with LogQL, live tail and the Loki and OTLP APIs.
+- [Continuous profiling](/docs/profiling) from eBPF, pprof scraping and Pyroscope ingest, priced per function.
+- [Network cost](/docs/network) from eBPF flow accounting, with a service map.
+- [Alerting](/docs/alerts) over logs, spend, budgets, anomalies and cluster events.
+- [Rightsizing](/docs/rightsizing) that applies changes, only through policies a human arms.
+- [Agents and MCP](/docs/agents): read-only briefings and investigations that cite their evidence.
+
+## Staying up to date
+
+- Subscribe to the [changelog feed](/changelog/feed.xml), or watch [releases on GitHub](https://github.com/kubehero-io/platform/releases).
+- Security fixes are published as [GitHub security advisories](https://github.com/kubehero-io/platform/security/advisories) and go into the latest release only.
+- Images and the chart are signed. [Verify what you run](/docs/security).

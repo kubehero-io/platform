@@ -1,7 +1,9 @@
 // @ts-nocheck
-import * as __fd_glob_29 from "../content/docs/troubleshooting.mdx?collection=docs"
-import * as __fd_glob_28 from "../content/docs/stack.mdx?collection=docs"
-import * as __fd_glob_27 from "../content/docs/security.mdx?collection=docs"
+import * as __fd_glob_31 from "../content/docs/whats-new.mdx?collection=docs"
+import * as __fd_glob_30 from "../content/docs/troubleshooting.mdx?collection=docs"
+import * as __fd_glob_29 from "../content/docs/stack.mdx?collection=docs"
+import * as __fd_glob_28 from "../content/docs/security.mdx?collection=docs"
+import * as __fd_glob_27 from "../content/docs/roadmap.mdx?collection=docs"
 import * as __fd_glob_26 from "../content/docs/rightsizing.mdx?collection=docs"
 import * as __fd_glob_25 from "../content/docs/quickstart.mdx?collection=docs"
 import * as __fd_glob_24 from "../content/docs/profiling.mdx?collection=docs"
@@ -37,4 +39,4 @@ const create = server<typeof Config, import("fumadocs-mdx/runtime/types").Intern
   }
 }>();
 
-export const docs = await create.docs("docs", "content/docs", {"integrations/meta.json": __fd_glob_0, "meta.json": __fd_glob_1, }, {"agents.mdx": __fd_glob_2, "alerts.mdx": __fd_glob_3, "allocation.mdx": __fd_glob_4, "api-reference.mdx": __fd_glob_5, "architecture.mdx": __fd_glob_6, "chargeback.mdx": __fd_glob_7, "cli.mdx": __fd_glob_8, "comparison.mdx": __fd_glob_9, "compatibility.mdx": __fd_glob_10, "concepts.mdx": __fd_glob_11, "crd-reference.mdx": __fd_glob_12, "deploy.mdx": __fd_glob_13, "faq.mdx": __fd_glob_14, "index.mdx": __fd_glob_15, "integrations/clouds.mdx": __fd_glob_16, "integrations/identity.mdx": __fd_glob_17, "integrations/prometheus-grafana.mdx": __fd_glob_18, "logs.mdx": __fd_glob_19, "metrics-reference.mdx": __fd_glob_20, "network.mdx": __fd_glob_21, "overview.mdx": __fd_glob_22, "production.mdx": __fd_glob_23, "profiling.mdx": __fd_glob_24, "quickstart.mdx": __fd_glob_25, "rightsizing.mdx": __fd_glob_26, "security.mdx": __fd_glob_27, "stack.mdx": __fd_glob_28, "troubleshooting.mdx": __fd_glob_29, });
+export const docs = await create.docs("docs", "content/docs", {"integrations/meta.json": __fd_glob_0, "meta.json": __fd_glob_1, }, {"agents.mdx": __fd_glob_2, "alerts.mdx": __fd_glob_3, "allocation.mdx": __fd_glob_4, "api-reference.mdx": __fd_glob_5, "architecture.mdx": __fd_glob_6, "chargeback.mdx": __fd_glob_7, "cli.mdx": __fd_glob_8, "comparison.mdx": __fd_glob_9, "compatibility.mdx": __fd_glob_10, "concepts.mdx": __fd_glob_11, "crd-reference.mdx": __fd_glob_12, "deploy.mdx": __fd_glob_13, "faq.mdx": __fd_glob_14, "index.mdx": __fd_glob_15, "integrations/clouds.mdx": __fd_glob_16, "integrations/identity.mdx": __fd_glob_17, "integrations/prometheus-grafana.mdx": __fd_glob_18, "logs.mdx": __fd_glob_19, "metrics-reference.mdx": __fd_glob_20, "network.mdx": __fd_glob_21, "overview.mdx": __fd_glob_22, "production.mdx": __fd_glob_23, "profiling.mdx": __fd_glob_24, "quickstart.mdx": __fd_glob_25, "rightsizing.mdx": __fd_glob_26, "roadmap.mdx": __fd_glob_27, "security.mdx": __fd_glob_28, "stack.mdx": __fd_glob_29, "troubleshooting.mdx": __fd_glob_30, "whats-new.mdx": __fd_glob_31, });
