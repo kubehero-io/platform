@@ -7,7 +7,7 @@
 # integration tests; both need Docker, neither needs clang on the host.
 
 REPO_ROOT := $(abspath ../..)
-GO_IMAGE ?= golang:1.26.8
+GO_IMAGE ?= golang:1.26.12
 
 .PHONY: bpf ebpf-test ebpf-test-nested
 
